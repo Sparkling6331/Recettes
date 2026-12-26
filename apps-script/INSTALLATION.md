@@ -13,7 +13,7 @@
 
 ## 2. Autoriser et obtenir le code familial
 
-1. Dans `Code.gs`, choisis la fonction **installer** dans la barre du haut, puis **Exécuter**.
+1. Dans `Code.gs`, vérifie que la liste de la barre du haut affiche **installer** (sinon, choisis-la), puis **Exécuter**.
 2. Google demande une autorisation. Il affiche « Google n'a pas validé cette application » : c'est normal, c'est ton propre script. Clique sur **Paramètres avancés**, puis **Accéder à Recettes**.
 3. Vérifie ce qui est demandé : les fichiers **utilisés avec cette application** seulement, et la connexion à un service externe (l'adresse de Google Drive). S'il est question de **tous** tes fichiers Drive, refuse et signale-le.
 4. Le **journal d'exécution** affiche `Code familial : …`. Copie ce code.

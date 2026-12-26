@@ -8,6 +8,27 @@
  */
 var SCRIPT_VERSION = 1;
 
+// ---------- Installation (en premier : l'éditeur propose d'office la première fonction du fichier) ----------
+
+/** Crée le dossier et le code familial, puis affiche le code. Peut être relancé sans rien perdre. */
+function installer() {
+  var props = PropertiesService.getScriptProperties();
+  if (!props.getProperty('CODE')) props.setProperty('CODE', newCode_());
+  folder_('PHOTOS', 'photos', folder_('FOLDER', 'Recettes', null));
+  console.log('Code familial : ' + props.getProperty('CODE'));
+}
+
+/** Coupe l'accès à tout le monde. Il faut ensuite renvoyer une invitation à la famille. */
+function changerCode() {
+  var props = PropertiesService.getScriptProperties();
+  props.setProperty('CODE', newCode_());
+  console.log('Nouveau code familial : ' + props.getProperty('CODE'));
+}
+
+function newCode_() {
+  return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+}
+
 // ---------- Règles (testées dans tests/script.test.mjs, sans aucun appel à Google) ----------
 
 function handle(req, env) {
@@ -74,27 +95,6 @@ function isBase_(text) {
   } catch (e) {
     return false;
   }
-}
-
-// ---------- Installation ----------
-
-/** Crée le dossier et le code familial, puis affiche le code. Peut être relancé sans rien perdre. */
-function installer() {
-  var props = PropertiesService.getScriptProperties();
-  if (!props.getProperty('CODE')) props.setProperty('CODE', newCode_());
-  folder_('PHOTOS', 'photos', folder_('FOLDER', 'Recettes', null));
-  console.log('Code familial : ' + props.getProperty('CODE'));
-}
-
-/** Coupe l'accès à tout le monde. Il faut ensuite renvoyer une invitation à la famille. */
-function changerCode() {
-  var props = PropertiesService.getScriptProperties();
-  props.setProperty('CODE', newCode_());
-  console.log('Nouveau code familial : ' + props.getProperty('CODE'));
-}
-
-function newCode_() {
-  return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
 }
 
 // ---------- Entrées de l'application web ----------
