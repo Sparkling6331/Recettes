@@ -9,6 +9,7 @@ La base et les photos sont dans le Drive d'une seule personne, derrière un scri
 ## Vérification, avant tout commit
 
     npm test && npm run lint && npm run build
+    npm run e2e   # si un écran a changé ; captures dans e2e/captures
 
 ## Règles
 
