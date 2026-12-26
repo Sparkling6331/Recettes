@@ -11,6 +11,8 @@ test('toucher une carte la retourne, et la refermer rend la main', async () => {
   await app.open(page, { recipes })
   await page.evaluate(() => scrollTo(0, 200))
   assert.equal(await page.evaluate(() => innerWidth), 390)
+  const moved = await page.locator('.plate g').evaluateAll(all => all.filter(g => getComputedStyle(g).transform.startsWith('matrix3d')).length)
+  assert.equal(moved, 0, 'le relief ne déplace pas les garnitures')
   await page.locator('.block', { hasText: 'Ratatouille' }).tap()
   const peek = page.getByRole('dialog')
   await peek.getByRole('button', { name: 'Une personne de plus' }).tap()
@@ -55,5 +57,26 @@ for (const [name, look] of [['Le présentoir', 'rail'], ['Fashion', 'fashion']])
   await page.getByLabel('Rechercher').fill('tomate')
   await page.getByText('1 sur 1').waitFor()
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
+  assert.deepEqual(p.errors, [])
+})
+
+test('présentoir et Fashion tiennent dans l’écran, sans défilement inutile', async () => {
+  const p = await app.phone(), { page } = p
+  await app.open(page, { recipes })
+  for (const look of ['rail', 'fashion']) {
+    await page.evaluate(l => localStorage.setItem('recettes.look', JSON.stringify(l)), look)
+    for (const [width, height] of [[390, 780], [402, 720], [420, 912], [744, 1133], [1180, 820]]) {
+      await page.setViewportSize({ width, height })
+      await page.reload()
+      await page.getByText(`1 sur ${recipes.length}`).waitFor()
+      const seen = await page.evaluate(() => {
+        const box = s => document.querySelector(s).getBoundingClientRect()
+        return { page: document.documentElement.scrollHeight, steps: box('.rail-steps').bottom, card: Math.round(box('.rail li').height), out: box('.block .meta').bottom > box('.block .top').bottom, crossed: box('.rail-steps button:last-child').right > box('.fab').left }
+      })
+      assert.equal(seen.page, height, `${look} ${width} × ${height}`)
+      assert.ok(seen.steps <= height && seen.card >= 300 && !seen.crossed && !seen.out, JSON.stringify(seen))
+      if (width === 744 || height === 720) await p.shot(`${look}-${width}`)
+    }
+  }
   assert.deepEqual(p.errors, [])
 })

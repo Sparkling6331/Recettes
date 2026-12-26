@@ -76,8 +76,8 @@ input, textarea, select { width: 100%; padding: 12px 14px; border: 2px solid var
 .plate { position: relative; display: block; aspect-ratio: 1; pointer-events: none; }
 .plate > * { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .plate i { border-radius: 50%; background: radial-gradient(closest-side, #0007 62%, #0000); transform: translate3d(9%, 13%, -22px) scale(1.06); }
-.plate :nth-child(3) { transform: translateZ(12px); }
-.plate :nth-child(4) { transform: translateZ(26px); }
+.plate > :nth-child(3) { transform: translateZ(12px); }
+.plate > :nth-child(4) { transform: translateZ(26px); }
 .plate img { inset: 9%; width: 82%; height: 82%; border-radius: 50%; object-fit: cover; }
 .plate-light { position: absolute; width: 0; height: 0; }
 .qty { color: var(--accent); }
@@ -104,7 +104,8 @@ dialog::backdrop { background: #17251ca6; }
 .block > i { position: absolute; border-radius: var(--radius); background: var(--c); }
 .block .top { inset: 0; }
 .block .edge { background: linear-gradient(#0005, #0005), var(--c); }
-.block h2, .block .meta, .block .hit { position: relative; transform: translateZ(14px); }
+.table .words { display: contents; }
+.table :is(h2, .meta, .hit) { position: relative; transform: translateZ(14px); }
 .block .plate { position: absolute; }
 .hit { font-size: 14px; font-weight: 700; }
 
@@ -121,20 +122,24 @@ dialog::backdrop { background: #17251ca6; }
 .table .edge { inset: auto 0 0; height: 40px; border-radius: 0 0 var(--radius) var(--radius); transform: translateY(13px) translateZ(-12px); }
 .table .left, .table .right { display: none; }
 
-.rail-area { margin: 0 -18px; }
-.rail { list-style: none; display: flex; align-items: center; height: clamp(330px, 60svh, 500px); padding: 26px max(19%, calc(50% - 170px)) 10px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; }
+/* La page prend l'écran entier et la carte la place qui reste. Sur un écran trop bas, `min-height` rend le défilement. */
+.fit { flex: 1; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+html:has(.fit) { overscroll-behavior: none; }
+.rail-area { flex: 1; min-height: 340px; display: flex; flex-direction: column; margin: 0 -18px; }
+.rail { list-style: none; flex: 1; min-height: 0; max-height: 640px; margin-block: auto; display: flex; padding: 26px max(19%, calc(50% - 170px)) 14px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .rail::-webkit-scrollbar { display: none; }
-.rail li { position: relative; flex: none; width: 100%; height: 100%; scroll-snap-align: center; perspective: 1000px; }
-.rail .block { height: 100%; padding: 20px; justify-content: flex-end; }
-.rail h2 { font-size: 30px; background: var(--c); transform: translateZ(90px) scale(.91); transform-origin: 0 100%; }
-.rail .plate { width: min(92%, 260px, 36svh); left: 50%; top: -14px; transform: translateX(-50%) translateZ(60px); }
-.rail .meta { transform: translateZ(90px) scale(.91); transform-origin: 0 100%; }
+.rail li { position: relative; flex: none; width: 100%;  scroll-snap-align: center; perspective: 1000px; }
+.rail .block { position: absolute; inset: 0; height: 100%; }
+/* Le texte passe devant l'assiette ; l'échelle annule le grossissement, il reste donc dans la carte. */
+.rail .words { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 10px; padding: 20px; transform: translateZ(90px) scale(.91); }
+.rail h2 { font-size: 30px; background: var(--c); }
+.rail .plate { height: min(57vw, 300px, 100% - 136px); left: 50%; top: -14px; transform: translateX(-50%) translateZ(60px); }
 .rail .floor { display: none; }
 .rail .edge { inset: 0; transform: translateZ(-22px); }
 .rail .edge.left, .rail .edge.right { inset: 16px auto; width: 22px; border-radius: 0; }
 .rail .edge.left { left: 0; transform-origin: 0 50%; transform: rotateY(90deg); }
 .rail .edge.right { right: 0; transform-origin: 100% 50%; transform: rotateY(-90deg); }
-.rail-steps { display: flex; align-items: center; gap: 12px; padding: 4px 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rail-steps { display: flex; align-items: center; gap: 8px; min-height: 54px; padding: 0 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .rail-steps button { width: 48px; height: 48px; border-radius: 50%; border: 2px solid var(--line); background: var(--card); font-size: 20px; font-weight: 700; }
 .rail-steps button:disabled { opacity: .35; }
 
@@ -154,15 +159,16 @@ dialog::backdrop { background: #17251ca6; }
 .fashion .chips [aria-pressed=true] { background: #000; color: #fff; }
 
 .catwalk { position: relative; overflow: hidden; }
-.podium { position: absolute; inset: 0 0 56px; perspective: 420px; perspective-origin: 50% 10%; background: linear-gradient(#fff 25%, #f4e3e7 62%); }
+.podium { position: absolute; inset: 0 0 58px; perspective: 420px; perspective-origin: 50% 10%; background: linear-gradient(#fff 25%, #f4e3e7 62%); }
 .podium div { position: absolute; left: 50%; bottom: 0; width: 360px; height: 1200px; margin-left: -180px; overflow: hidden; transform-origin: 50% 100%; transform: rotateX(74deg); background: linear-gradient(90deg, #c8003c 5px, #e9b9c5 5px, #fff 35% 65%, #e9b9c5 calc(100% - 5px), #c8003c 0); }
 .podium i { position: absolute; inset: -80px 0 0; background: radial-gradient(circle 9px at 24px 40px, #fff 60%, #fff0), radial-gradient(circle 9px at calc(100% - 24px) 40px, #fff 60%, #fff0); background-size: 100% 80px; }
-.catwalk .rail { position: relative; height: clamp(360px, 62svh, 540px); padding: 14px max(16%, calc(50% - 170px)) 44px; }
+.catwalk .rail { position: relative; padding: 14px max(16%, calc(50% - 170px)) 44px; }
 .catwalk .rail li { pointer-events: none; }
-.catwalk .block { pointer-events: auto; padding: 16px; gap: 8px; box-shadow: 0 0 0 1px #0001; }
-.catwalk .block h2 { font-size: clamp(34px, 10.5vw, 46px); font-weight: 700; line-height: .94; letter-spacing: -.02em; transform: translateZ(90px) scale(.91); padding: 4px 8px 6px 0; }
+.catwalk .block { pointer-events: auto; box-shadow: 0 0 0 1px #0001; }
+.catwalk .block h2 { font-size: clamp(34px, 10.5vw, 46px); font-weight: 700; line-height: .94; letter-spacing: -.02em; padding: 4px 8px 6px 0; }
+.catwalk .words { padding: 16px; gap: 8px; }
 .catwalk .masthead { position: absolute; left: 12px; right: 12px; top: 6px; font: 700 64px/1 var(--display); letter-spacing: -.03em; white-space: nowrap; overflow: hidden; text-align: center; transform: translateZ(4px); }
-.catwalk .plate { width: min(104%, 40svh); top: 52px; transform: translateX(-50%) translateZ(44px); }
+.catwalk .plate { height: min(70vw, 350px, 100% - 138px); top: 52px; transform: translateX(-50%) translateZ(44px); }
 .fashion .meta span { border-radius: 0; }
 .catwalk .edge { background: #fff; transform: translateZ(-8px); box-shadow: 0 0 0 1px #0002; }
 .catwalk .edge.left, .catwalk .edge.right { inset: 0 auto; width: 8px; background: repeating-linear-gradient(90deg, #fff 0 1px, #ccc 1px 2px); }
