@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link as RouterLink } from 'react-router-dom'
+import Back from '../components/Back.tsx'
 import { getLink, isScriptUrl, makeInvitation, parseInvitation, setLink, type Link } from '../sync/invitation.ts'
 import { testConnection } from '../sync/testConnection.ts'
 import { APP_VERSION } from '../update.ts'
@@ -58,7 +58,7 @@ export default function Settings() {
 
   return (
     <div className="screen">
-      <RouterLink className="ghost" to="/" viewTransition>Retour</RouterLink>
+      <Back />
       <h1>Réglages</h1>
 
       {link ? (

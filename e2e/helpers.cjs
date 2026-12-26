@@ -23,13 +23,33 @@ async function start() {
       body: JSON.stringify(handle(JSON.parse(route.request().postData()), { code: SCRIPT.code, store, lock: f => f() })),
     }))
     const page = await context.newPage()
+    page.setDefaultTimeout(8000)
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
     const shot = name => page.screenshot({ path: path.join(captures, `${name}.png`) })
     return { context, page, store, errors, shot }
   }
-  return { site, browser, phone, stop: async () => { await browser.close(); await server.close() } }
+  /** Remplit la base de l'appareil, puis ouvre l'app sur `route`. */
+  async function open(page, { recipes = [], route = '/' } = {}) {
+    await page.goto(site)
+    await page.locator('h1').waitFor()
+    if (recipes.length) await page.evaluate(rows => new Promise((resolve, reject) => {
+      const req = indexedDB.open('Recettes')
+      req.onsuccess = () => {
+        const tx = req.result.transaction('recipes', 'readwrite')
+        for (const r of rows) tx.objectStore('recipes').put(r)
+        tx.oncomplete = () => { req.result.close(); resolve() }
+        tx.onerror = () => reject(tx.error)
+      }
+    }), recipes)
+    await page.goto(`${site}#${route}`)
+    await page.reload()
+    await page.locator('h1').first().waitFor()
+  }
+  return { site, browser, phone, open, stop: async () => { await browser.close(); await server.close() } }
 }
 
-module.exports = { start, SCRIPT }
+const recipes = require('../tests/fixtures/recipes.json')
+
+module.exports = { start, SCRIPT, recipes }

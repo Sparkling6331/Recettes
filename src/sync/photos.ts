@@ -69,13 +69,26 @@ async function shrink(file: Blob): Promise<ArrayBuffer> {
 
 export const addPhoto = async (file: Blob): Promise<string> => storePhoto(await shrink(file))
 
+// Un accueil plein de photos ne doit pas lancer cent demandes à la fois : Google les refuserait.
+let free = 4
+const waiting: (() => void)[] = []
+async function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  if (free > 0) free--
+  else await new Promise<void>(next => waiting.push(next))
+  try { return await work() } finally {
+    const next = waiting.shift()
+    if (next) next()
+    else free++
+  }
+}
+
 const urls = new Map<string, Promise<string | null>>()
 
 /** Une adresse affichable, la même pour toute la session. Un échec n'est pas retenu : la photo peut arriver plus tard. */
 export function photoUrl(id: string): Promise<string | null> {
   let url = urls.get(id)
   if (!url) {
-    url = loadPhoto(id).then(data => data && URL.createObjectURL(new Blob([data], { type: 'image/jpeg' })))
+    url = inTurn(() => loadPhoto(id)).then(data => data && URL.createObjectURL(new Blob([data], { type: 'image/jpeg' })))
     urls.set(id, url)
     url.then(found => { if (!found) urls.delete(id) }, () => urls.delete(id))
   }

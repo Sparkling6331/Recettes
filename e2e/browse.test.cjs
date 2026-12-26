@@ -1,0 +1,132 @@
+const { test, before, after } = require('node:test')
+const assert = require('node:assert/strict')
+const { start, SCRIPT, recipes } = require('./helpers.cjs')
+
+let app
+before(async () => { app = await start() })
+after(() => app.stop())
+
+/** Une vraie image, plus grande que la limite, faite par le navigateur. */
+const picture = page => page.evaluate(() => {
+  const c = document.createElement('canvas'); c.width = 2400; c.height = 1200
+  const g = c.getContext('2d'); g.fillStyle = '#c40'; g.fillRect(0, 0, 2400, 1200); g.fillStyle = '#fc3'; g.fillRect(700, 200, 900, 800)
+  return c.toDataURL('image/png').split(',')[1]
+}).then(data => ({ name: 'plat.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') }))
+
+const storedPhotos = page => page.evaluate(() => new Promise(resolve => {
+  const req = indexedDB.open('Recettes')
+  req.onsuccess = () => {
+    const all = req.result.transaction('photos').objectStore('photos').getAll()
+    all.onsuccess = async () => {
+      req.result.close()
+      resolve(await Promise.all(all.result.map(async p => { const b = await createImageBitmap(new Blob([p.data])); return [b.width, b.height, p.queued] })))
+    }
+  }
+}))
+
+test('livre vide : deux façons d’ajouter une recette', async () => {
+  const p = await app.phone()
+  await app.open(p.page)
+  await p.page.getByText('Ton livre est vide.').waitFor()
+  assert.equal(await p.page.getByRole('link', { name: 'Écrire une recette' }).count(), 1)
+  assert.equal(await p.page.getByRole('link', { name: '+ Importer' }).count(), 1)
+  await p.shot('accueil-vide')
+  assert.deepEqual(p.errors, [])
+})
+
+test('chercher, ouvrir, adapter, cocher, noter, photographier, et tout retrouver', async () => {
+  const p = await app.phone(), { page } = p
+  await app.open(page, { recipes })
+  await p.shot('accueil')
+  await page.getByRole('button', { name: 'Desserts' }).click()
+  assert.equal(await page.locator('.block').count(), 2)
+  await page.getByRole('button', { name: 'Toutes' }).click()
+  await page.getByLabel('Rechercher').fill('tomate')
+  await page.getByText('Avec : tomates mûres').waitFor()
+  assert.equal(await page.locator('.block').count(), 1)
+  await p.shot('accueil-tomate')
+
+  await page.locator('.block').click()
+  await page.getByRole('heading', { name: 'Ratatouille confite' }).waitFor()
+  await page.waitForTimeout(700)
+  await p.shot('fiche')
+  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Une personne de plus' }).click()
+  assert.match(await page.locator('.steps li').first().innerText(), /4 aubergines/)
+  await page.getByText('Recette prévue pour 4.').waitFor()
+  await page.getByRole('button', { name: /courgettes/ }).click()
+
+  await page.locator('.steps li').first().getByRole('button', { name: '+ Note' }).click()
+  await page.getByLabel('Ta note').fill('Des dés <b>réguliers</b> !')
+  await page.getByRole('button', { name: 'Enregistrer' }).click()
+  await p.shot('prenom')
+  await page.getByLabel('Prénom').fill('Camille')
+  await page.getByRole('button', { name: 'Continuer' }).click()
+  await page.getByText('Des dés <b>réguliers</b> !').waitFor()
+
+  const file = await picture(page)
+  await page.locator('.sheet > .shots input').setInputFiles(file)
+  await page.locator('.hero img.plate').waitFor()
+  await page.locator('.steps li').nth(1).locator('.shots input').setInputFiles(file)
+  await page.locator('.steps li').nth(1).locator('.thumb img').waitFor()
+  assert.deepEqual(await storedPhotos(page), [[1600, 800, 1], [1600, 800, 1]])
+
+  await page.reload()
+  await page.getByText('Des dés <b>réguliers</b> !').waitFor()
+  await page.locator('.hero img.plate').waitFor()
+  await page.locator('.steps li').nth(1).locator('.thumb img').waitFor()
+  assert.equal(await page.locator('.pax output').innerText(), '8')
+  assert.equal(await page.getByRole('button', { name: /courgettes/ }).getAttribute('aria-pressed'), 'true')
+  await page.screenshot({ path: 'e2e/captures/fiche-entiere.png', fullPage: true })
+
+  await page.locator('.thumb').first().click()
+  await p.shot('photo-agrandie')
+  await page.getByRole('button', { name: 'Fermer' }).click()
+  await page.getByRole('button', { name: 'Retour' }).click()
+  await page.getByRole('heading', { name: 'Recettes', exact: true }).waitFor()
+  assert.deepEqual(p.errors, [])
+})
+
+test('modifier et supprimer : seulement ses propres notes', async () => {
+  const p = await app.phone(), { page } = p
+  await app.open(page, { recipes, route: '/r/citron' })
+  await page.evaluate(() => localStorage.setItem('recettes.name', JSON.stringify('Camille')))
+  const last = page.locator('section').last()
+  await last.getByRole('button', { name: '+ Note' }).click()
+  await page.getByLabel('Ta note').fill('Zester avant de presser')
+  await page.getByRole('button', { name: 'Enregistrer' }).click()
+  await last.getByRole('button', { name: 'Modifier' }).click()
+  await page.getByLabel('Ta note').fill('Zester d’abord')
+  await page.getByRole('button', { name: 'Enregistrer' }).click()
+  await page.locator('.note p').getByText('Zester d’abord').waitFor()
+  await page.evaluate(() => localStorage.setItem('recettes.name', JSON.stringify('Dominique')))
+  await page.reload()
+  await page.getByText('Zester d’abord').waitFor()
+  assert.equal(await last.getByRole('button', { name: 'Modifier' }).count(), 0)
+  assert.deepEqual(p.errors, [])
+})
+
+test('deux téléphones : recette et photo arrivent, puis disparaissent', async () => {
+  const a = await app.phone(), b = await app.phone({ store: a.store })
+  const link = p => p.page.evaluate(l => localStorage.setItem('recettes.link', JSON.stringify(l)), SCRIPT)
+  await app.open(a.page); await link(a)
+  await app.open(a.page, { recipes: [recipes[1]], route: '/r/citron' })
+  await a.page.locator('.sheet > .shots input').setInputFiles(await picture(a.page))
+  await a.page.locator('.hero img.plate').waitFor()
+  await a.page.waitForTimeout(2000)
+  assert.equal(a.store.adds, 1)
+
+  await app.open(b.page); await link(b)
+  await b.page.reload()
+  await b.page.getByRole('heading', { name: 'Tarte au citron meringuée' }).waitFor()
+  await b.page.locator('.block img.plate').waitFor()
+
+  await b.page.locator('.block').click()
+  await b.page.getByRole('button', { name: 'Supprimer la recette' }).click()
+  await b.page.getByRole('button', { name: 'Supprimer', exact: true }).click()
+  await b.page.getByText('Ton livre est vide.').waitFor()
+  await b.page.waitForTimeout(2000)
+  assert.equal(a.store.trashed.length, 1)
+  await a.page.reload()
+  await a.page.getByText('Recette introuvable').waitFor()
+  assert.deepEqual([...a.errors, ...b.errors], [])
+})

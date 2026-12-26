@@ -1,0 +1,32 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { search } from '../src/search.ts'
+
+const all = JSON.parse(readFileSync(new URL('./fixtures/recipes.json', import.meta.url)))
+const titles = (query, category = null) => search(all, query, category).map(x => x.recipe.title)
+const withIngredient = name => ({ ...all[0], title: 'Essai', ingredients: [{ ...all[0].ingredients[0], name, plural: name }] })
+
+test('ingrédient, pluriel, accents', () => {
+  assert.deepEqual(titles('tomate'), ['Ratatouille confite'])
+  assert.deepEqual(search(all, 'tomate', null)[0].hits, ['tomates mûres'])
+  assert.deepEqual(titles('Tomates courgette'), ['Ratatouille confite'])
+  assert.deepEqual(titles('creme'), ['Velouté de potimarron'])
+  assert.deepEqual(titles('oeuf'), ['Tarte au citron meringuée', 'Mousse au chocolat'])
+  assert.equal(search([withIngredient('chou')], 'choux', null).length, 1)
+})
+test('titre et ingrédient se combinent, sans fausse mention', () => {
+  assert.deepEqual(titles('mousse œufs'), ['Mousse au chocolat'])
+  assert.deepEqual(search(all, 'ratatouille', null)[0].hits, [])
+})
+test('seul le début d’un mot compte', () => assert.deepEqual(search([withIngredient('chorizo')], 'riz', null), []))
+test('mots de liaison ignorés', () => {
+  assert.deepEqual(titles('huile d’olive'), ['Ratatouille confite'])
+  assert.deepEqual(titles("tarte à l'oeuf"), ['Tarte au citron meringuée'])
+})
+test('catégorie et recherche se combinent', () => {
+  assert.equal(titles('').length, 4)
+  assert.equal(titles('', 'desserts').length, 2)
+  assert.deepEqual(titles('beurre', 'desserts'), ['Tarte au citron meringuée'])
+  assert.deepEqual(titles('tomate', 'desserts'), [])
+})

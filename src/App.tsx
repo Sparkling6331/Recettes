@@ -1,25 +1,38 @@
-import { createHashRouter, Link, Outlet, RouterProvider, ScrollRestoration } from 'react-router-dom'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { createHashRouter, Outlet, RouterProvider, ScrollRestoration } from 'react-router-dom'
+import DialogHost from './components/Dialog.tsx'
+import Toast from './components/Toast.tsx'
 import UpdateBar from './components/UpdateBar.tsx'
+import { LibraryContext, readLibrary } from './library.ts'
+import Home from './pages/Home.tsx'
+import RecipePage from './pages/Recipe.tsx'
 import Settings from './pages/Settings.tsx'
 
 function Layout() {
-  return <><UpdateBar /><main><Outlet /></main><ScrollRestoration /></>
+  const library = useLiveQuery(readLibrary)
+  if (!library) return null
+  return (
+    <LibraryContext value={library}>
+      <UpdateBar /><main><Outlet /></main><Toast /><DialogHost /><ScrollRestoration />
+    </LibraryContext>
+  )
 }
 
-function Soon() {
+function Broken() {
   return (
     <div className="screen">
-      <h1>Recettes</h1>
-      <p className="lead">Le livre arrive. Vérifie d’abord que le partage fonctionne sur ce téléphone.</p>
-      <Link className="button" to="/reglages" viewTransition>Relier la base familiale</Link>
+      <h1>L’app a rencontré un problème</h1>
+      <p>Tes recettes ne sont pas effacées. Recharge l’app ; si cela continue, ferme-la puis rouvre-la.</p>
+      <button className="button" onClick={() => location.reload()}>Recharger</button>
     </div>
   )
 }
 
 const router = createHashRouter([
-  { element: <Layout />, children: [
+  { element: <Layout />, errorElement: <Broken />, children: [
+    { path: '/r/:id', element: <RecipePage /> },
     { path: '/reglages', element: <Settings /> },
-    { path: '*', element: <Soon /> },
+    { path: '*', element: <Home /> },
   ] },
 ])
 
