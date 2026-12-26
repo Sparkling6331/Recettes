@@ -39,7 +39,7 @@ const asList = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
 const asText = (v: unknown): string => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '')
 
 /** Accepte 0.5, "0,5", "1/2", "1 1/2" et "50 %". */
-function asNumber(v: unknown): number | null {
+export function asNumber(v: unknown): number | null {
   if (typeof v === 'number') return Number.isFinite(v) && v >= 0 ? v : null
   if (typeof v !== 'string') return null
   const m = v.trim().replace(',', '.').match(/^(?:(\d+)\s+)?(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+))?\s*(%?)/)
@@ -60,7 +60,7 @@ const UNITS: [RegExp, string][] = [
   [/^(c\.? ?a\.? ?s\.?|cas|cs|cuill(eres?|\.)? a soupe)$/, 'c. à s.'], [/^(c\.? ?a\.? ?c\.?|cac|cc|cuill(eres?|\.)? a cafe)$/, 'c. à c.'],
   [/^(pieces?|unites?)$/, ''],
 ]
-function asUnit(v: unknown): string {
+export function asUnit(v: unknown): string {
   const text = asText(v), plain = normalize(text)
   const known = UNITS.find(([pattern]) => pattern.test(plain))
   return known ? known[1] : text.replace(/s$/, '')

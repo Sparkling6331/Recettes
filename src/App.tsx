@@ -6,7 +6,9 @@ import Toast from './components/Toast.tsx'
 import UpdateBar from './components/UpdateBar.tsx'
 import { LibraryContext, readLibrary } from './library.ts'
 import CookPage from './pages/Cook.tsx'
+import EditPage from './pages/Edit.tsx'
 import Home from './pages/Home.tsx'
+import ImportPage from './pages/Import.tsx'
 import RecipePage from './pages/Recipe.tsx'
 import Settings from './pages/Settings.tsx'
 
@@ -34,6 +36,9 @@ const router = createHashRouter([
   { element: <Layout />, errorElement: <Broken />, children: [
     { path: '/r/:id', element: <RecipePage /> },
     { path: '/cuisine/:id', element: <CookPage /> },
+    { path: '/importer', element: <ImportPage /> },
+    { path: '/nouvelle', element: <EditPage key="new" /> },
+    { path: '/modifier/:id', element: <EditPage /> },
     { path: '/reglages', element: <Settings /> },
     { path: '*', element: <Home /> },
   ] },
