@@ -1,0 +1,6 @@
+node_modules
+dist
+.superpowers
+*.tsbuildinfo
+e2e/captures
+.DS_Store
