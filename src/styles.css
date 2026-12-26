@@ -1,0 +1,59 @@
+/* Style « Marché » : aplats francs, titres en Gabarito, ressorts. Référence : docs/superpowers/specs/recettes-maquette.html */
+:root {
+  color-scheme: light;
+  --bg: #fffdf6; --ink: #17251c; --soft: #55665b; --card: #fff; --line: #e3e6dc;
+  --accent: #d33a24; --accent-ink: #fff; --mark: #ffd23f; --good: #2a7048;
+  --display: 'Gabarito Variable', system-ui, sans-serif;
+  --body: 'Figtree Variable', system-ui, sans-serif;
+  --radius: 22px;
+  --spring: cubic-bezier(.3, 1.6, .5, 1);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-text-size-adjust: 100%; background: var(--bg); }
+body { color: var(--ink); font: 400 16px/1.5 var(--body); -webkit-tap-highlight-color: transparent; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+h1, h2, h3 { font-family: var(--display); line-height: 1.1; text-wrap: balance; }
+h1 { font-size: 34px; font-weight: 800; }
+h2 { font-size: 21px; font-weight: 700; }
+
+.screen {
+  max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px;
+  padding: calc(16px + env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+}
+.lead { font-size: 18px; }
+.button, .ghost, .small-button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; border-radius: 99px; font-weight: 700; text-decoration: none; transition: transform .25s var(--spring); }
+.button:active, .ghost:active, .small-button:active { transform: scale(.96); }
+.button { padding: 12px 22px; background: var(--accent); color: var(--accent-ink); }
+.button.plain { background: transparent; color: var(--ink); border: 2px solid var(--line); }
+.button:disabled { opacity: .5; }
+.ghost { align-self: flex-start; min-height: 44px; padding: 6px 16px; border: 2px solid currentColor; font-size: 14px; }
+.small-button { min-height: 44px; padding: 6px 16px; background: var(--mark); color: #17251c; }
+
+.card { display: flex; flex-direction: column; gap: 12px; padding: 18px; background: var(--card); border: 2px solid var(--line); border-radius: var(--radius); }
+details.card { display: block; }
+details.card > * + * { margin-top: 12px; }
+details.card .button { width: 100%; }
+summary { cursor: pointer; }
+summary h2 { display: inline; }
+label { display: block; font-weight: 600; }
+input, textarea { width: 100%; padding: 12px 14px; border: 2px solid var(--line); border-radius: 14px; background: var(--bg); }
+
+.trial { list-style: none; }
+.trial li { padding: 4px 0 4px 30px; position: relative; }
+.trial li::before { position: absolute; left: 0; font-weight: 800; }
+.trial [data-state=ok]::before { content: '✓'; color: var(--good); }
+.trial [data-state=ko]::before { content: '✕'; color: var(--accent); }
+.trial [data-state=wait]::before { content: ''; top: 9px; width: 15px; height: 15px; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: turn .8s linear infinite; }
+@keyframes turn { to { rotate: 1turn; } }
+.good { font-weight: 700; color: var(--good); }
+.bad { font-weight: 600; color: var(--accent); }
+.notice { overflow-wrap: anywhere; }
+.version { color: var(--soft); font-size: 14px; }
+.update-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: calc(8px + env(safe-area-inset-top)) 16px 8px; background: var(--ink); color: var(--bg); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; transition: none !important; }
+}
