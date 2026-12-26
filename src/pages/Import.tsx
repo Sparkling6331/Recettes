@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import Back from '../components/Back.tsx'
 import RecipeForm from '../components/RecipeForm.tsx'
 import SaveBar, { IssueList } from '../components/SaveBar.tsx'
@@ -77,6 +77,7 @@ export default function ImportPage() {
     <div className="screen editor">
       <Back />
       <h1>Importer une recette</h1>
+      <Link className="link" to="/nouvelle" viewTransition>Écrire une recette à la main</Link>
       <section className="card">
         <h2>1. Copie la demande</h2>
         <p>Elle dit à l’IA comment présenter la recette.</p>

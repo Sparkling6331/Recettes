@@ -24,8 +24,11 @@ export default function Home() {
   const opened = open && recipes.find(r => r.id === open.id)
   const shelf = { items: found, onOpen: (r: { id: string }, card: HTMLElement) => setOpen({ id: r.id, card }) }
 
+  // Le présentoir tient dans l’écran : c’est lui qui se balaie, pas la page.
+  const fit = look !== 'table' && recipes.length > 0
+
   return (
-    <div className="screen home">
+    <div className={fit ? 'screen home fit' : 'screen home'}>
       <header className="bar">
         <h1 className="brand"><img src={`${import.meta.env.BASE_URL}icons/icon.svg`} alt="" width="44" height="44" />Recettes</h1>
         <Link className="ghost" to="/reglages" viewTransition>Réglages</Link>
@@ -50,7 +53,7 @@ export default function Home() {
         {found.length
           ? look === 'table' ? <Table {...shelf} /> : <Rail key={`${filter.category}/${filter.query}`} name={`${filter.category}/${filter.query}`} fashion={look === 'fashion'} {...shelf} />
           : <p>Aucune recette ici. Change de catégorie ou efface la recherche.</p>}
-        <Link className="link" to="/nouvelle" viewTransition>Écrire une recette à la main</Link>
+        {!fit && <Link className="link" to="/nouvelle" viewTransition>Écrire une recette à la main</Link>}
       </> : <>
         <p className="lead">Ton livre est vide. Importe une recette depuis un site, une photo ou un texte, ou écris-la toi-même.</p>
         <Link className="button plain" to="/nouvelle" viewTransition>Écrire une recette</Link>

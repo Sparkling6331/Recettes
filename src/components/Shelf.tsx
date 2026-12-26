@@ -106,9 +106,11 @@ function Card({ item: { recipe, hits }, near, cover = false, onClick }: { item: 
       {near && <><i className="floor" /><i className="edge" /><i className="edge left" /><i className="edge right" /></>}
       <i className="top" />
       {cover && <span className="masthead">{categories.find(c => c.id === recipe.category)?.name}</span>}
-      <h2>{recipe.title}</h2>
-      {hits.length > 0 && <span className="hit">Avec : {hits.join(', ')}</span>}
-      <Meta recipe={recipe} />
+      <span className="words">
+        <h2>{recipe.title}</h2>
+        {hits.length > 0 && <span className="hit">Avec : {hits.join(', ')}</span>}
+        <Meta recipe={recipe} />
+      </span>
       {near && <Plate recipe={recipe} />}
     </button>
   )
