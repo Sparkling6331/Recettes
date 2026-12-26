@@ -51,7 +51,7 @@ Planification de repas, liste de courses, autres langues que le français, appel
 
 ## Écrans
 
-1. **Accueil** : recherche (nom ou ingrédient), filtres par catégorie, cartes avec temps total, difficulté, coût et photo de couverture (à défaut, une illustration générique). Bouton **Importer**.
+1. **Accueil** : recherche (voir ci-dessous), filtres par catégorie, cartes avec temps total, difficulté, coût et photo de couverture (à défaut, une illustration générique). Bouton **Importer**.
 2. **Fiche** : photos, temps en action, difficulté, coût, barre préparation / cuisson / repos, nombre de personnes, ingrédients à cocher, étapes avec photos et notes, notes de recette, boutons **Cuisiner**, **Modifier**, **Copier pour Manger**.
 3. **Mode cuisine** : une étape par écran, balayage, quantités de l'étape, photos de l'étape, minuteur, note, écran maintenu allumé. Un minuteur lancé continue quand on change d'étape.
 4. **Import** : copier la demande, coller la réponse, corriger, enregistrer.
@@ -78,6 +78,13 @@ Deux personnes qui modifient la même recette en même temps : la dernière modi
 - Pour un ingrédient réparti entre plusieurs étapes, le total affiché est la somme des quantités des étapes.
 - Les parts d'un ingrédient font au total 1.
 - Temps, températures et plat ne changent pas ; la fiche le signale dès que le nombre de personnes diffère.
+
+## Recherche
+
+- Porte sur le titre et les ingrédients : « tomate » trouve la ratatouille par ses « tomates mûres ».
+- Sans tenir compte des accents, des majuscules ni du pluriel.
+- Plusieurs mots : la recette doit tous les contenir (« tomate courgette »).
+- La carte indique les ingrédients trouvés. La recherche se combine avec le filtre de catégorie.
 
 ## Import
 
@@ -121,6 +128,14 @@ Un ingrédient sans macros ou sans poids est signalé avant la copie. Cette part
 - Publier l'écran de consentement, ou ajouter les membres comme testeurs.
 - Rendre le dépôt public et activer Pages.
 - Fournir un second compte Google pour l'essai de partage.
+
+## Choix faits sans te consulter, à vérifier
+
+- Une note est modifiable et supprimable par son auteur ; tout le monde la voit.
+- Une seule base ouverte à la fois, comme dans `scores`.
+- Un titre déjà présent, à l'import ici ou au collage dans `manger`, déclenche une question : remplacer ou garder les deux.
+- Pas de favoris ni de mots-clés libres : les catégories suffisent au départ.
+- Une nouvelle version en ligne est signalée dans l'app, comme dans `manger`.
 
 ## Vérifications attendues
 

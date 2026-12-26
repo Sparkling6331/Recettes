@@ -101,6 +101,7 @@ h1{font-size:34px;font-weight:800}h2{font-size:22px;margin:26px 0 10px}
 img.plate{object-fit:cover;width:100%}.rows img.plate{width:58px}[data-s=marche] .block img.plate{width:160px}[data-s=marche] .hero img.plate{width:220px}[data-s=carnet] .hero img.plate{width:110px}[data-s=soir] .hero img.plate{width:82%}[data-s=soir] .tile img.plate{width:84%}
 b.q{color:var(--accent)}[data-s=marche] .cook b.q{color:inherit;text-decoration:underline}
 .warn{font-size:13px;color:var(--soft);margin-top:8px}.warn:empty{display:none}
+.hit{position:relative;display:block;max-width:65%;font-size:13px;font-weight:700}
 /* cuisine */
 .cook{display:flex;flex-direction:column;gap:14px;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
 [data-s=marche] .cook{background:var(--c);color:var(--ci);--accent:var(--ci);--accent-ink:var(--c)}
@@ -164,15 +165,19 @@ function plate(r,named){const ph=S.photos[r.id];if(ph)return `<img class="plate"
  else g=`<circle cx="50" cy="50" r="37" fill="${b}"/><path d="M32 52c4-24 40-22 36 0s-30 16-24 1 22-6 12 2" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round"/><circle cx="62" cy="38" r="4" fill="${d}"/><circle cx="38" cy="66" r="3" fill="${d}"/>`;
  return `<svg class="plate" viewBox="0 0 100 100" aria-hidden="true" ${named?'style="view-transition-name:plate"':''}><circle cx="50" cy="50" r="49" fill="${r.id==='mousse'?a:'#f6f3ec'}"/><circle cx="50" cy="50" r="44" fill="none" stroke="#0001" stroke-width="2"/>${g}</svg>`}
 const meta=r=>`<span class="meta"><span>⏱ ${dur(total(r))}</span><span>${r.diff}</span><span>${r.cost}</span></span>`;
-const list=()=>R.filter(r=>(S.cat==='Toutes'||r.cat===S.cat)&&r.n.toLowerCase().includes(S.q.toLowerCase()));
+// recherche : sans accents ni majuscules, chaque mot doit se trouver dans le titre ou un ingrédient
+const norm=t=>t.toLowerCase().replace(/œ/g,'oe').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const words=()=>norm(S.q).split(/\s+/).filter(Boolean).map(w=>w.length>3?w.replace(/s$/,''):w);
+const list=()=>R.filter(r=>(S.cat==='Toutes'||r.cat===S.cat)&&words().every(w=>[r.n,...r.ing.map(g=>g[2])].some(t=>norm(t).includes(w))));
+const hit=r=>{const m=r.ing.map(g=>g[2]).filter(n=>words().some(w=>norm(n).includes(w)));return m.length?`<span class="hit">Avec : ${m.join(', ')}</span>`:''};
 function cards(){const l=list();if(!l.length)return '<p style="margin-top:20px">Aucune recette ici. Change de catégorie ou efface la recherche.</p>';
  const at=r=>`data-a="open" data-id="${r.id}"`,nm=r=>r===S.r;
- if(S.s==='marche')return `<div class="blocks">${l.map(r=>`<button class="block press" ${at(r)} style="--c:${r.c};--ci:${r.ci}">${plate(r,nm(r))}<h3>${r.n}</h3>${meta(r)}</button>`).join('')}</div>`;
- if(S.s==='carnet')return `<div class="toc">${[...new Set(l.map(r=>r.cat))].map(c=>`<h2>${c}</h2>`+l.filter(r=>r.cat===c).map(r=>`<button ${at(r)}><b>${r.n}</b><i></i><span>${dur(total(r))}</span><small>${r.diff}, ${r.cost}</small></button>`).join('')).join('')}</div>`;
- return `<div class="deck">${l.map(r=>`<button class="tile press" ${at(r)}>${plate(r,nm(r))}<h3>${r.n}</h3>${meta(r)}</button>`).join('')}</div><h2>Tout le livre</h2><div class="rows">${l.map(r=>`<button ${at(r)}>${plate(r)}<span><b>${r.n}</b><br>${meta(r)}</span></button>`).join('')}</div>`}
+ if(S.s==='marche')return `<div class="blocks">${l.map(r=>`<button class="block press" ${at(r)} style="--c:${r.c};--ci:${r.ci}">${plate(r,nm(r))}<h3>${r.n}</h3>${hit(r)}${meta(r)}</button>`).join('')}</div>`;
+ if(S.s==='carnet')return `<div class="toc">${[...new Set(l.map(r=>r.cat))].map(c=>`<h2>${c}</h2>`+l.filter(r=>r.cat===c).map(r=>`<button ${at(r)}><b>${r.n}</b><i></i><span>${dur(total(r))}</span><small>${r.diff}, ${r.cost} ${hit(r)}</small></button>`).join('')).join('')}</div>`;
+ return `<div class="deck">${l.map(r=>`<button class="tile press" ${at(r)}>${plate(r,nm(r))}<h3>${r.n}</h3>${hit(r)}${meta(r)}</button>`).join('')}</div><h2>Tout le livre</h2><div class="rows">${l.map(r=>`<button ${at(r)}>${plate(r)}<span><b>${r.n}</b><br>${meta(r)}</span></button>`).join('')}</div>`}
 const V={
 home:()=>`<div class="scr"><h1>${S.s==='soir'?'Ce soir, on mange quoi ?':S.s==='carnet'?'Nos recettes':'Recettes'}</h1>
- <input class="search" id="q" aria-label="Rechercher" placeholder="Rechercher une recette" value="${S.q}">
+ <input class="search" id="q" aria-label="Rechercher" placeholder="Recette ou ingrédient" value="${S.q}">
  <div class="chips">${['Toutes','Entrées','Plats','Desserts'].map(c=>`<button data-a="cat" data-v="${c}" aria-pressed="${c===S.cat}">${c}</button>`).join('')}</div><div id="cards">${cards()}</div></div>
  <button class="fab press" data-a="go" data-v="imp">+ Importer</button>`,
 fiche:()=>{const r=S.r,col=['var(--accent)','#3aa06a','#8d9bc4'],parts=[['Préparation',r.prep],['Cuisson',r.cook],['Repos',r.rest]];
