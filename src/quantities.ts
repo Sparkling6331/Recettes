@@ -1,4 +1,5 @@
 import type { Ingredient, Recipe } from './types.ts'
+import { normalize } from './text.ts'
 
 const COOKING_SPOONS = ['c. à s.', 'c. à c.']
 /** Unités écrites avec une virgule ; les autres prennent des fractions (½, ¼). */
@@ -29,17 +30,18 @@ export function portions(ing: Ingredient, shares: number[], servings: number, ba
   const target = servings === base ? ing.qty : Math.max(step, snap(exact))
   if (!shares.length) return { total: target, parts: [] }
 
-  // Arrondir le cumul, et non chaque part, garde une somme exacte.
+  // Arrondir le cumul, et non chaque part, garde une somme exacte. Pendant la saisie, les parts peuvent être incomplètes.
+  const complete = Math.abs(shares.reduce((a, b) => a + b, 0) - 1) < 0.001
   let share = 0, given = 0
   const parts = shares.map((s, i) => {
     share += s
-    const until = i === shares.length - 1 ? target : snap(target * share)
+    const until = complete && i === shares.length - 1 ? target : snap(target * share)
     const part = clean(until - given)
     given = until
     // Une étape qui utilise un ingrédient en montre toujours un peu.
     return part > 0 ? part : step
   })
-  return { total: clean(parts.reduce((a, b) => a + b, 0)), parts }
+  return { total: complete ? clean(parts.reduce((a, b) => a + b, 0)) : target, parts }
 }
 
 const FRACTIONS: Record<string, string> = { '0.25': '¼', '0.5': '½', '0.75': '¾' }
@@ -60,11 +62,10 @@ function nameText(ing: Ingredient, amount: number | null, label?: [string, strin
   return ing.unit || amount >= 2 ? many : one
 }
 
-const plain = (s: string) => s.toLowerCase().replace(/œ/g, 'oe').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 const ASPIRATED_H = /^(haricot|hareng|homard|hachis|harissa|houmous|hot-dog)/
 
 function of(name: string): string {
-  const start = plain(name)
+  const start = normalize(name)
   return /^[aeiou]/.test(start) || (start.startsWith('h') && !ASPIRATED_H.test(start)) ? 'd’' : 'de '
 }
 

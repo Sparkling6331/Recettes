@@ -87,3 +87,6 @@ test('repère sans usage ou usage sans ingrédient : rien ne casse', () => {
 test('durées', () => {
   for (const [m, t] of [[0, '0 min'], [45, '45 min'], [60, '1 h'], [85, '1 h 25'], [125, '2 h 05'], [1500, '25 h']]) assert.equal(duration(m), t)
 })
+
+test('recette en cours de saisie, parts incomplètes : chaque part reste juste', () =>
+  assert.deepEqual(portions(oeufs, [.4], 6, 6), { total: 5, parts: [2] }))
