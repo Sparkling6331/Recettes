@@ -19,9 +19,14 @@ test('cuisiner pour 8 : balayer, minuter, changer d’étape, terminer', async (
   await page.clock.install()
   await app.open(page, { recipes, route: '/r/rata' })
   for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Une personne de plus' }).click()
+  await page.evaluate(() => scrollTo(0, 900))
   await page.getByRole('link', { name: 'Cuisiner' }).click()
   await page.getByRole('heading', { name: 'Étape 1 sur 4' }).waitFor()
   assert.match(await page.locator('.big').innerText(), /4\saubergines, 6\scourgettes et 4\spoivrons rouges/)
+  assert.equal(await page.evaluate(() => scrollY), 0)
+  await page.getByRole('button', { name: /aubergines/ }).click()
+  assert.equal(await page.getByRole('button', { name: /aubergines/ }).getAttribute('aria-pressed'), 'true')
+  await page.getByText(/^Ensuite Fais fondre 4.oignons/).waitFor()
   await page.waitForTimeout(700) // Le navigateur ignore les gestes pendant le passage d'un écran à l'autre.
 
   await swipe(page, 320, 60)

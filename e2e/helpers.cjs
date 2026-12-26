@@ -1,3 +1,4 @@
+const assert = require('node:assert/strict')
 // Sert la version construite et ouvre un téléphone. Playwright vient de la machine, pas des dépendances.
 const { chromium } = require('playwright')
 const { mkdirSync } = require('node:fs')
@@ -28,7 +29,11 @@ async function start() {
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
-    const shot = name => page.screenshot({ path: path.join(captures, `${name}.png`) })
+    /** Capture l'écran, qui ne doit jamais être plus large que l'appareil. */
+    const shot = async name => {
+      assert.equal(await page.evaluate(() => innerWidth), page.viewportSize().width, `${name} : la page déborde en largeur`)
+      return page.screenshot({ path: path.join(captures, `${name}.png`) })
+    }
     return { context, page, store, errors, shot, serveScript }
   }
   /** Remplit la base de l'appareil, puis ouvre l'app sur `route`. */
