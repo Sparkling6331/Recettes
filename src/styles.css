@@ -213,6 +213,13 @@ details.card > summary { font-weight: 600; min-height: 28px; overflow-wrap: anyw
 .save-bar .link { flex: 1; color: #a82413; }
 .cook .add-pill { border-color: currentColor; }
 
+/* ---------- Réglages ---------- */
+.categories { list-style: none; }
+.categories li { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+.categories span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.icon { flex: none; width: 40px; height: 48px; font-size: 18px; }
+.icon:disabled { opacity: .3; }
+
 /* ---------- Passage d'un écran à l'autre ---------- */
 ::view-transition-group(plate) { animation-duration: .5s; animation-timing-function: cubic-bezier(.25, 1.25, .4, 1); }
 ::view-transition-old(root) { animation: .2s both fade-out; }

@@ -21,7 +21,7 @@ test('cuisiner pour 8 : balayer, minuter, changer d’étape, terminer', async (
   for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Une personne de plus' }).click()
   await page.getByRole('link', { name: 'Cuisiner' }).click()
   await page.getByRole('heading', { name: 'Étape 1 sur 4' }).waitFor()
-  assert.match(await page.locator('.big').innerText(), /4 aubergines, 6 courgettes et 4 poivrons rouges/)
+  assert.match(await page.locator('.big').innerText(), /4\saubergines, 6\scourgettes et 4\spoivrons rouges/)
   await page.waitForTimeout(700) // Le navigateur ignore les gestes pendant le passage d'un écran à l'autre.
 
   await swipe(page, 320, 60)

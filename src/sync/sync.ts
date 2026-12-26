@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { db } from '../db.ts'
 import { call } from './api.ts'
 import { createEngine, type JoinMode, type SyncState } from './engine.ts'
-import { setLink, type Link } from './invitation.ts'
+import { getLink, setLink, type Link } from './invitation.ts'
 import { currentCall } from './photos.ts'
 
 const SAVED = 'recettes.sync'
@@ -26,6 +26,8 @@ export function useSync(): SyncState {
 /** Vérifie l'accès avant de toucher à quoi que ce soit sur l'appareil. */
 export async function join(link: Link, mode: JoinMode): Promise<void> {
   await call(link, 'hello')
+  // Même base, nouveau code : rien à réinitialiser.
+  if (getLink()?.url === link.url) { setLink(link); return engine.syncNow() }
   setLink(null)
   await engine.prepareJoin(mode)
   setLink(link)

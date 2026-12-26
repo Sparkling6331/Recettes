@@ -18,17 +18,18 @@ async function start() {
   async function phone({ store = memoryStore(), serviceWorkers = 'block' } = {}) {
     const context = await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true, serviceWorkers, permissions: ['clipboard-read', 'clipboard-write'] })
     const handle = loadScript()
-    await context.route('https://script.google.com/**', route => route.fulfill({
+    const serveScript = () => context.route('https://script.google.com/**', route => route.fulfill({
       headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json',
       body: JSON.stringify(handle(JSON.parse(route.request().postData()), { code: SCRIPT.code, store, lock: f => f() })),
     }))
+    await serveScript()
     const page = await context.newPage()
     page.setDefaultTimeout(8000)
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
     const shot = name => page.screenshot({ path: path.join(captures, `${name}.png`) })
-    return { context, page, store, errors, shot }
+    return { context, page, store, errors, shot, serveScript }
   }
   /** Remplit la base de l'appareil, puis ouvre l'app sur `route`. */
   async function open(page, { recipes = [], route = '/' } = {}) {

@@ -51,7 +51,7 @@ test('chercher, ouvrir, adapter, cocher, noter, photographier, et tout retrouver
   await page.waitForTimeout(700)
   await p.shot('fiche')
   for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Une personne de plus' }).click()
-  assert.match(await page.locator('.steps li').first().innerText(), /4 aubergines/)
+  assert.match(await page.locator('.steps li').first().innerText(), /4\saubergines/)
   await page.getByText('Recette prévue pour 4.').waitFor()
   await page.getByRole('button', { name: /courgettes/ }).click()
 

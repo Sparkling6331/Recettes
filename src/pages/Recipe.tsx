@@ -8,7 +8,8 @@ import StepText from '../components/StepText.tsx'
 import { deleteRecipe } from '../db.ts'
 import { getView, setView, type View } from '../device.ts'
 import { editRecipe, useLibrary } from '../library.ts'
-import { confirm } from '../messages.ts'
+import { toManger } from '../mangerExport.ts'
+import { ask, confirm, toast } from '../messages.ts'
 import { groupNotes } from '../notes.ts'
 import { duration, scaled } from '../quantities.ts'
 import { tint } from '../tint.ts'
@@ -49,6 +50,25 @@ function Sheet({ recipe }: { recipe: Recipe }) {
     if (!await confirm('Supprimer cette recette ?', 'Elle disparaîtra pour toute la famille, avec ses photos et ses notes.', 'Supprimer')) return
     await deleteRecipe(recipe.id)
     navigate('/', { replace: true, viewTransition: true })
+  }
+
+  async function copyForManger() {
+    const { text, missing } = toManger(recipe)
+    // Safari n'autorise la copie que juste après un appui : rien ne doit attendre avant elle.
+    let choice = 'copy'
+    if (missing.length) {
+      const answer = await ask({
+        title: 'Il manque des valeurs', text: `Poids ou valeurs nutritives à compléter : ${missing.join(', ')}. Sans elles, Manger comptera 0.`,
+        choices: [{ value: 'fill', label: 'Compléter', kind: 'main' }, { value: 'copy', label: 'Copier quand même' }],
+      })
+      if (!answer) return
+      choice = answer.choice
+    }
+    if (choice === 'fill') return navigate(`/modifier/${recipe.id}`, { viewTransition: true })
+    try {
+      await navigator.clipboard.writeText(text)
+      toast('Copiée. Dans Manger, ouvre Recettes puis « Coller une recette ».')
+    } catch { toast('Le téléphone a refusé la copie. Réessaie.') }
   }
 
   return (
@@ -116,6 +136,7 @@ function Sheet({ recipe }: { recipe: Recipe }) {
       </section>
 
       {recipe.source && <p className="soft source">Source : {/^https?:\/\//i.test(recipe.source) ? <a href={recipe.source} target="_blank" rel="noreferrer">{recipe.source}</a> : recipe.source}</p>}
+      <button className="button plain" onClick={copyForManger}>Copier pour Manger</button>
       <button className="link danger" onClick={remove}>Supprimer la recette</button>
       {recipe.steps.length > 0 && <Link className="fab" to={`/cuisine/${recipe.id}?p=${servings}&e=1`} state={{ sheet: true }} viewTransition>Cuisiner</Link>}
     </div>
