@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { db } from '../db.ts'
-import { getName, setName } from '../device.ts'
+import { getName, getPendingNote, setName, setPendingNote } from '../device.ts'
 import { ask, confirm } from '../messages.ts'
 import { normalize } from '../text.ts'
 import type { Note } from '../types.ts'
@@ -11,14 +11,31 @@ const day = new Intl.DateTimeFormat('fr', { day: 'numeric', month: 'long', year:
 /** Les notes d'une recette ou d'une étape. Chacun ne modifie que les siennes. */
 export default function Notes({ recipeId, stepId, notes, readOnly = false }: { recipeId: string; stepId: string | null; notes: Note[]; readOnly?: boolean }) {
   // null : fermé ; '' : nouvelle note ; sinon l'identifiant de la note modifiée.
-  const [editing, setEditing] = useState<string | null>(null)
-  const [text, setText] = useState('')
+  // Une note commencée se retrouve après un changement d'étape ou d'écran.
+  const key = `${recipeId}:${stepId ?? ''}`
+  const [kept] = useState(() => {
+    const found = readOnly ? null : getPendingNote(key)
+    return found && (!found.editing || notes.some(n => n.id === found.editing)) ? found : null
+  })
+  const [editing, setEditing] = useState<string | null>(kept?.editing ?? null)
+  const [text, setText] = useState(kept?.text ?? '')
+  const [asked, setAsked] = useState(false)
   useUnsaved(editing !== null && text.trim() !== '')
   const me = normalize(getName())
 
   function open(note?: Note) {
     setEditing(note?.id ?? '')
     setText(note?.text ?? '')
+    setAsked(true)
+  }
+  function write(next: string) {
+    setText(next)
+    setPendingNote(key, next.trim() ? { editing: editing ?? '', text: next } : null)
+  }
+  function close() {
+    setEditing(null)
+    setText('')
+    setPendingNote(key, null)
   }
 
   async function save() {
@@ -35,16 +52,15 @@ export default function Notes({ recipeId, stepId, notes, readOnly = false }: { r
       }
       await db.notes.add({ id: crypto.randomUUID(), recipeId, stepId, author, text: written, createdAt: Date.now() })
     }
-    setEditing(null)
-    setText('')
+    close()
   }
 
   const editor = (
     <form className="note" onSubmit={e => { e.preventDefault(); save() }}>
-      <textarea aria-label="Ta note" rows={3} autoFocus value={text} onChange={e => setText(e.target.value)} />
+      <textarea aria-label="Ta note" rows={3} autoFocus={asked} value={text} onChange={e => write(e.target.value)} />
       <div className="row">
         <button className="link" disabled={!text.trim()}>Enregistrer</button>
-        <button className="link" type="button" onClick={() => setEditing(null)}>Annuler</button>
+        <button className="link" type="button" onClick={close}>Annuler</button>
       </div>
     </form>
   )

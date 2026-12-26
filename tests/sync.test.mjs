@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { deleteRecipe, openDb } from '../src/db.ts'
 import { ApiError } from '../src/sync/api.ts'
+import { saveEdit } from '../src/saveEdit.ts'
 import { createEngine } from '../src/sync/engine.ts'
 import { loadPhoto, storePhoto } from '../src/sync/photos.ts'
 import { loadScript, memoryStore } from './helpers/script.mjs'
@@ -83,7 +84,7 @@ test('réponse perdue après enregistrement : le nouvel essai ne duplique rien',
   const { a, b } = pair()
   a.net.losesReplyOf = 'write'
   await a.db.recipes.add(recipe('r1')); await a.sync()
-  assert.equal(a.engine.state().status, 'offline')
+  assert.equal(a.engine.state().status, 'unreachable')
   assert.equal(a.engine.state().pending, true)
   await b.sync(); await b.db.recipes.update('r1', { title: 'Vu par B' }); await b.sync()
   await a.sync(); await b.sync()
@@ -211,4 +212,28 @@ test('une modification faite pendant l’échange part juste après', async () =
   await Promise.all([first, a.sync()])
   assert.equal(a.engine.state().pending, false)
   assert.deepEqual(JSON.parse(store.read()).tables.recipes.map(r => r.id), ['r1', 'r2'])
+})
+
+test('script injoignable : « hors ligne » seulement si le téléphone l’est', async t => {
+  const { a } = pair()
+  a.net.offline = true
+  await a.sync()
+  assert.equal(a.engine.state().status, 'unreachable')
+  assert.match(a.engine.state().message, /injoignable/)
+  Object.defineProperty(globalThis.navigator, 'onLine', { value: false, configurable: true })
+  t.after(() => { delete globalThis.navigator.onLine })
+  await a.sync()
+  assert.equal(a.engine.state().status, 'offline')
+})
+
+test('modifier une recette pendant que l’autre y ajoute une photo : rien n’est perdu', async () => {
+  const { a, b, store } = pair()
+  await a.db.recipes.add(recipe('r1', { title: 'Tare', cook: 10 })); await a.sync(); await b.sync()
+  const opened = await a.db.recipes.get('r1')
+  const id = await storePhoto(bytes, b.db)
+  await b.db.recipes.update('r1', { photos: [id], cook: 35 }); await b.sync(); await a.sync()
+  assert.deepEqual((await saveEdit(opened, { ...opened, title: 'Tarte' }, null, a.db)).conflicts, [])
+  await a.sync(); await b.sync()
+  const seen = await b.db.recipes.get('r1')
+  assert.deepEqual([seen.title, seen.cook, seen.photos, store.trashed], ['Tarte', 35, [id], []])
 })

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { track } from '../busy.ts'
 import { toast } from '../messages.ts'
 import { addPhoto } from '../sync/photos.ts'
 import { usePhoto } from '../usePhoto.ts'
@@ -33,7 +34,7 @@ export default function PhotoStrip({ ids, onChange, cover = false }: Props) {
       {onChange && (
         <label className={ids.length ? 'add' : 'add-pill'}>
           {busy ? 'Ajout…' : '+ Photo'}
-          <input type="file" accept="image/*" multiple disabled={busy} onChange={e => { add([...e.target.files ?? []]); e.target.value = '' }} />
+          <input type="file" accept="image/*" multiple disabled={busy} onChange={e => { track(add([...e.target.files ?? []])); e.target.value = '' }} />
         </label>
       )}
       {open && ids.includes(open) && (

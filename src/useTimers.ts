@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { toast } from './messages.ts'
 import { createTimers, type Timer } from './timers.ts'
 import { useUnsaved } from './update.ts'
+import { useWakeLock } from './useWakeLock.ts'
 
 export const timers = createTimers(localStorage, Date.now)
 
@@ -24,6 +25,9 @@ let audio: AudioContext | undefined
 /** À appeler pendant un appui : le téléphone interdit sinon le son. */
 export function allowSound() {
   try {
+    // Sur iPhone, sonne même si le téléphone est en silencieux.
+    const session = (navigator as { audioSession?: { type: string } }).audioSession
+    if (session) session.type = 'playback'
     audio ??= new AudioContext()
     audio.resume().catch(() => {})
   } catch { /* Sans son, il reste le message et la vibration. */ }
@@ -49,6 +53,8 @@ function beep() {
 /** Sonne sur n'importe quel écran, et retient la mise à jour de l'app tant qu'un minuteur est en cours. */
 export function useBell(list: Timer[]) {
   useUnsaved(list.some(t => t.state !== 'done'))
+  // Écran éteint, le téléphone suspend l'app et rien ne sonnerait.
+  useWakeLock(list.some(t => t.state === 'running'))
   useEffect(() => {
     const due = timers.ring()
     if (!due.length) return

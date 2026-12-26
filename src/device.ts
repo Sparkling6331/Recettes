@@ -17,3 +17,15 @@ type Entry = [string, View]
 export const getView = (id: string): View => read<Entry[]>(VIEWS, []).find(([key]) => key === id)?.[1] ?? { servings: null, checked: [] }
 export const setView = (id: string, view: View) =>
   write(VIEWS, [[id, view], ...read<Entry[]>(VIEWS, []).filter(([key]) => key !== id)].slice(0, KEPT))
+
+/** Les notes commencées et pas encore enregistrées. `editing` : la note modifiée, ou '' pour une nouvelle. */
+export interface PendingNote { editing: string; text: string }
+const NOTES = 'recettes.pendingNotes'
+export const getPendingNote = (key: string): PendingNote | null => read<Record<string, PendingNote>>(NOTES, {})[key] ?? null
+export function setPendingNote(key: string, note: PendingNote | null) {
+  const all = read<Record<string, PendingNote>>(NOTES, {})
+  if (note) all[key] = note
+  else if (key in all) delete all[key]
+  else return
+  write(NOTES, all)
+}

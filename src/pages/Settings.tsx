@@ -36,6 +36,7 @@ const moment = new Intl.DateTimeFormat('fr', { day: 'numeric', month: 'long', ho
 function describe({ status, pending, lastSync, message }: SyncState): string {
   if (status === 'syncing') return 'Synchronisation en cours…'
   if (status === 'offline') return pending ? 'Hors ligne. Tes changements partiront dès le retour du réseau.' : 'Hors ligne. Tes recettes restent consultables.'
+  if (status === 'unreachable') return `Le script Google ne répond pas.${pending ? ' Tes changements restent sur cet appareil en attendant.' : ''} Vérifie ta connexion. Si elle marche, préviens la personne qui a installé le script.`
   if (status === 'refused') return 'Le code familial a changé. Demande une nouvelle invitation.'
   if (status === 'outdated') return 'Le script Google est trop ancien : mets-le à jour.'
   if (status === 'error') return message ?? 'Synchronisation impossible pour l’instant.'
@@ -46,7 +47,7 @@ function describe({ status, pending, lastSync, message }: SyncState): string {
 function Shared({ link, sync, onLeave }: { link: Link; sync: SyncState; onLeave: () => void }) {
   const [byHand, setByHand] = useState('')
   const [trial, setTrial] = useState<{ steps: string[]; state: 'running' | 'done' | 'failed'; message?: string } | null>(null)
-  const bad = ['refused', 'outdated', 'error'].includes(sync.status)
+  const bad = ['unreachable', 'refused', 'outdated', 'error'].includes(sync.status)
 
   async function copyInvitation() {
     const text = makeInvitation(link)

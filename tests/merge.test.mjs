@@ -29,7 +29,10 @@ test('une ligne absente du Drive sans marque de suppression n’est jamais perdu
   assert.deepEqual(ids(mergeSnapshots(snap([{ id: 'a', updatedAt: 5 }]), snap())), ['a']))
 
 test('seules les lignes déjà connues comptent comme supprimées', () =>
-  assert.deepEqual(detectDeletions(snap([{ id: 'a' }]).tables, { notes: ['a', 'b'] }, snap().deleted, 50).notes, { b: 50 }))
+  assert.deepEqual(detectDeletions(snap([{ id: 'a' }]).tables, { notes: { a: 5, b: 5 } }, snap().deleted, 50).notes, { b: 50 }))
+
+test('une suppression compte même si l’horloge du téléphone retarde', () =>
+  assert.deepEqual(detectDeletions(snap().tables, { notes: { b: 90 } }, snap().deleted, 50).notes, { b: 90 }))
 
 test('la fusion est stable et identique sur les deux appareils', () => {
   const a = snap([{ id: 'a', updatedAt: 5 }, { id: 'c', updatedAt: 2 }], { b: 7 })

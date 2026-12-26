@@ -2,13 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import { clearDraft, loadDraft, saveDraft } from './draft.ts'
 import { useUnsaved } from './update.ts'
 
-/** Une saisie enregistrée sur l'appareil à chaque changement. `value` est null le temps de la lire. */
-export function useDraft<T>(key: string, first: () => T) {
+/** Une saisie enregistrée sur l'appareil à chaque changement. `value` est null le temps de la lire, ou si `first` n'a rien à proposer. */
+export function useDraft<T>(key: string, first: () => T | null) {
   const [value, setValue] = useState<T | null>(null)
+  const [ready, setReady] = useState(false)
   const [restored, setRestored] = useState(false)
   const [dirty, setDirty] = useState(false)
-  const current = useRef<T | null>(null), start = useRef(first)
+  const current = useRef<T | null>(null), start = useRef(first), closed = useRef(false)
   useUnsaved(dirty)
+  useEffect(() => { start.current = first })
 
   useEffect(() => {
     let here = true
@@ -18,19 +20,26 @@ export function useDraft<T>(key: string, first: () => T) {
       setValue(current.current)
       setRestored(found !== null)
       setDirty(found !== null)
+      setReady(true)
     }
     loadDraft<T>(key).then(open, () => open(null))
     return () => { here = false }
   }, [key])
 
   function change(edit: (value: T) => T) {
-    if (current.current === null) return
+    if (current.current === null || closed.current) return
     current.current = edit(current.current)
     setValue(current.current)
     setDirty(true)
     saveDraft(key, current.current).catch(() => {})
   }
-  /** Oublie la saisie, après l'avoir enregistrée ou abandonnée. */
+  /** Après l'enregistrement : plus rien ne doit recréer de brouillon. */
+  async function finish() {
+    closed.current = true
+    await clearDraft(key)
+    setDirty(false)
+  }
+  /** Abandonne la saisie et repart du début. */
   async function drop() {
     await clearDraft(key)
     current.current = start.current()
@@ -38,5 +47,5 @@ export function useDraft<T>(key: string, first: () => T) {
     setRestored(false)
     setDirty(false)
   }
-  return { value, restored, change, drop }
+  return { value, ready, restored, change, finish, drop }
 }

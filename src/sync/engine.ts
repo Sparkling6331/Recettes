@@ -2,14 +2,14 @@ import Dexie from 'dexie'
 import { fromSync, seedCategories, type RecettesDb } from '../db.ts'
 import type { Recipe } from '../types.ts'
 import { ApiError, type ApiErrorKind } from './api.ts'
-import { canonical, detectDeletions, emptyPer, forUpload, mergeSnapshots, parseSnapshot, SYNC_TABLES, type Deleted, type Snapshot, type SyncRow, type SyncTable, type Tables } from './merge.ts'
+import { canonical, detectDeletions, emptyPer, forUpload, knownRows, mergeSnapshots, parseSnapshot, SYNC_TABLES, type Deleted, type Known, type Snapshot, type SyncRow, type Tables } from './merge.ts'
 import { toBase64, type CallScript } from './photos.ts'
 
-export type SyncStatus = 'local' | 'syncing' | 'ok' | 'offline' | 'refused' | 'outdated' | 'error'
+export type SyncStatus = 'local' | 'syncing' | 'ok' | 'offline' | 'unreachable' | 'refused' | 'outdated' | 'error'
 export interface SyncState { status: SyncStatus; pending: boolean; lastSync: number | null; message?: string }
 export type JoinMode = 'merge' | 'replace'
 
-const STATUS: Partial<Record<ApiErrorKind, SyncStatus>> = { code: 'refused', outdated: 'outdated', unreachable: 'offline' }
+const STATUS: Partial<Record<ApiErrorKind, SyncStatus>> = { code: 'refused', outdated: 'outdated', unreachable: 'unreachable' }
 const ATTEMPTS = 5
 
 const citedPhotos = (recipes: Recipe[]) => new Set(recipes.flatMap(r => [...r.photos, ...r.steps.flatMap(s => s.photos)]))
@@ -42,7 +42,7 @@ export function createEngine(db: RecettesDb, getCall: () => CallScript | null, s
     return db.transaction('rw', [...tables, db.syncMeta], async () => {
       fromSync.add(Dexie.currentTransaction)
       const local = { recipes: await db.recipes.toArray(), notes: await db.notes.toArray(), categories: await db.categories.toArray() }
-      const known = await meta<Partial<Record<SyncTable, string[]>>>('known', {})
+      const known = await meta<Partial<Known>>('known', {})
       const deleted = detectDeletions(local, known, await meta<Deleted>('deleted', emptyPer(() => ({}))), Date.now())
       let merged: Snapshot = { app: 'recettes', version: 1, tables: local, deleted }
 
@@ -63,7 +63,7 @@ export function createEngine(db: RecettesDb, getCall: () => CallScript | null, s
         }
       }
       await db.syncMeta.bulkPut([
-        { key: 'known', value: Object.fromEntries(SYNC_TABLES.map(t => [t, merged.tables[t].map(r => r.id)])) },
+        { key: 'known', value: knownRows(merged.tables) },
         { key: 'deleted', value: merged.deleted },
         { key: 'cited', value: [...citedPhotos(merged.tables.recipes)] },
         { key: 'trash', value: [...trash] },
@@ -150,7 +150,9 @@ export function createEngine(db: RecettesDb, getCall: () => CallScript | null, s
     if (state.pending || state.status !== 'ok') setState({ status: 'syncing' })
     running = exchange(call)
       .catch(e => {
-        const status = (e instanceof ApiError && STATUS[e.kind]) || 'error'
+        let status = (e instanceof ApiError && STATUS[e.kind]) || 'error'
+        // Google qui répond par une page d'erreur ressemble à une panne de réseau : seul le téléphone sait s'il est hors ligne.
+        if (status === 'unreachable' && navigator.onLine === false) status = 'offline'
         setState({ status: getCall() ? status : 'local', message: e instanceof Error ? e.message : 'Synchronisation impossible.' })
       })
       .finally(() => { running = null })

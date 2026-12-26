@@ -40,12 +40,17 @@ function mergeDeleted(a: Deleted, b: Deleted): Deleted {
   return out
 }
 
-/** Une ligne connue au dernier passage et absente maintenant a été supprimée sur cet appareil. */
-export function detectDeletions(tables: Tables, known: Partial<Record<SyncTable, string[]>>, deleted: Deleted, now: number): Deleted {
+/** Les lignes d'une base et leur date. */
+export type Known = Record<SyncTable, Record<string, number>>
+export const knownRows = (tables: Tables): Known =>
+  Object.fromEntries(SYNC_TABLES.map(t => [t, Object.fromEntries((tables as Rows)[t].map(r => [r.id, stamp(r)]))])) as Known
+
+/** Une ligne connue au dernier passage et absente maintenant a été supprimée sur cet appareil. Datée au moins comme la ligne, si l'horloge d'ici retarde. */
+export function detectDeletions(tables: Tables, known: Partial<Known>, deleted: Deleted, now: number): Deleted {
   const out = mergeDeleted(deleted, emptyPer(() => ({})))
   for (const t of SYNC_TABLES) {
     const present = new Set((tables as Rows)[t].map(r => r.id))
-    for (const id of known[t] ?? []) if (!present.has(id)) out[t][id] = Math.max(now, out[t][id] ?? 0)
+    for (const [id, ts] of Object.entries(known[t] ?? {})) if (!present.has(id)) out[t][id] = Math.max(now, ts, out[t][id] ?? 0)
   }
   return out
 }

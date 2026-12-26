@@ -26,8 +26,8 @@ export default function Home() {
         <h1>Recettes</h1>
         <Link className="ghost" to="/reglages" viewTransition>Réglages</Link>
       </header>
-      {(sync.status === 'refused' || sync.status === 'outdated' || sync.status === 'error') && (
-        <Link className="alert" to="/reglages" viewTransition>{sync.message}</Link>
+      {(sync.status === 'refused' || sync.status === 'outdated' || sync.status === 'error' || (sync.status === 'unreachable' && sync.pending)) && (
+        <Link className="alert" to="/reglages" viewTransition>{sync.status === 'unreachable' ? 'Tes changements ne partent pas : le script Google ne répond pas.' : sync.message}</Link>
       )}
 
       {recipes.length ? <>

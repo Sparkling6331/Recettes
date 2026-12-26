@@ -4,34 +4,44 @@ import Back from '../components/Back.tsx'
 import RecipeForm from '../components/RecipeForm.tsx'
 import SaveBar, { IssueList } from '../components/SaveBar.tsx'
 import { db } from '../db.ts'
-import { replaceRecipe } from '../edit.ts'
-import { buildFixRequest, buildRequest, check, readReply } from '../importFormat.ts'
+import { carryPhotos, replaceRecipe } from '../edit.ts'
+import { buildFixRequest, buildRequest, check, readReply, writeReply, type Issue, type Unread } from '../importFormat.ts'
 import { useLibrary } from '../library.ts'
 import { ask, confirm, toast } from '../messages.ts'
 import { normalize } from '../text.ts'
 import type { Recipe } from '../types.ts'
 import { useDraft } from '../useDraft.ts'
 
-interface Draft { text: string; recipe: Recipe | null }
+/** `touched` : corrigée à la main depuis la lecture ou la dernière demande de correction. */
+interface Draft { text: string; recipe: Recipe | null; unread: Unread[]; touched: boolean }
 
 export default function ImportPage() {
   const navigate = useNavigate(), { recipes, categories } = useLibrary()
-  const { value, change, drop } = useDraft<Draft>('import', () => ({ text: '', recipe: null }))
+  const { value, change, finish, drop } = useDraft<Draft>('import', () => ({ text: '', recipe: null, unread: [], touched: false }))
   const [error, setError] = useState('')
   /** Texte à copier à la main quand le téléphone refuse la copie. */
   const [byHand, setByHand] = useState('')
   const recipe = value?.recipe ?? null
-  const issues = useMemo(() => (recipe ? check(recipe) : []), [recipe])
+  const unread = value?.unread
+  const issues = useMemo((): Issue[] => {
+    if (!recipe) return []
+    const lost = recipe.ingredients.flatMap((ing, i): Issue[] => {
+      const said = ing.qty === null && unread?.find(u => u.ing === ing.id)?.said
+      return said ? [{ level: 'warn', field: `ingredients.${i}.qty`, message: `${ing.plural || ing.name} : quantité « ${said} » illisible, comptée « à volonté »` }] : []
+    })
+    return [...check(recipe), ...lost]
+  }, [recipe, unread])
 
   async function copy(text: string, done: string) {
     try { await navigator.clipboard.writeText(text); setByHand(''); toast(done) } catch { setByHand(text) }
   }
 
-  function verify(text: string) {
+  async function verify(text: string) {
     const reply = readReply(text, categories)
     setError(reply.error ?? '')
-    // Les photos déjà ajoutées restent quand on colle une réponse corrigée.
-    change(d => ({ text, recipe: reply.recipe ? { ...reply.recipe, photos: d.recipe?.photos ?? [] } : d.recipe }))
+    if (reply.recipe && recipe && value?.touched
+      && !await confirm('Remplacer la recette ci-dessous ?', 'Tes corrections à la main seront perdues. Les photos restent.', 'Remplacer')) return
+    change(d => (reply.recipe ? { text, recipe: d.recipe ? carryPhotos(d.recipe, reply.recipe) : reply.recipe, unread: reply.unread, touched: false } : { ...d, text }))
   }
 
   async function paste() {
@@ -52,7 +62,7 @@ export default function ImportPage() {
       if (answer.choice === 'replace') saved = replaceRecipe(twin, saved)
     }
     try { await db.recipes.put(saved) } catch { toast('Enregistrement impossible sur cet appareil. Ta saisie est gardée.'); return }
-    await drop()
+    await finish()
     navigate(`/r/${saved.id}`, { replace: true, viewTransition: true })
   }
 
@@ -96,11 +106,11 @@ export default function ImportPage() {
           <IssueList issues={issues} />
           {issues.length > 0 && <>
             <p className="soft">Corrige ci-dessous, ou demande à l’IA. Seuls les points en rouge empêchent d’enregistrer.</p>
-            <button className="button plain" onClick={() => copy(buildFixRequest(issues, value.text), 'Demande de correction copiée')}>Copier la demande de correction</button>
+            <button className="button plain" onClick={() => { copy(buildFixRequest(issues, writeReply(recipe, categories)), 'Demande de correction copiée'); change(d => ({ ...d, touched: false })) }}>Copier la demande de correction</button>
           </>}
           <button className="link" onClick={restart}>Recommencer</button>
         </section>
-        <RecipeForm key={recipe.id} value={recipe} issues={issues} onChange={edit => change(d => ({ ...d, recipe: d.recipe && edit(d.recipe) }))} />
+        <RecipeForm key={recipe.id} value={recipe} issues={issues} onChange={edit => change(d => ({ ...d, recipe: d.recipe && edit(d.recipe), touched: true }))} />
         <SaveBar issues={issues} onSave={save} />
       </>}
     </div>

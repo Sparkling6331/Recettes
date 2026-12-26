@@ -18,7 +18,7 @@ test('au nombre d’origine, la recette est inchangée', () => {
 
 test('le total est toujours la somme des étapes', () => {
   assert.deepEqual(portions(sucre, [.5, .5], 1, 6), { total: 33, parts: [17, 16] })
-  assert.deepEqual(portions(oeufs, [.6, .4], 1, 6), { total: 2, parts: [1, 1] })
+  assert.deepEqual(portions(oeufs, [.6, .4], 1, 6), { total: 1, parts: [.5, .5] })
 })
 
 test('toutes les recettes, de 1 à 50 personnes : parts positives, somme exacte, proche du calcul exact', () => {
@@ -90,3 +90,27 @@ test('durées', () => {
 
 test('recette en cours de saisie, parts incomplètes : chaque part reste juste', () =>
   assert.deepEqual(portions(oeufs, [.4], 6, 6), { total: 5, parts: [2] }))
+
+const said = (i, shares, n = 4, base = 4) => { const { total, parts } = portions(ing(i), shares, n, base); return [total, ...parts].map(q => phrase(ing(i), q)) }
+test('au nombre d’origine, chaque étape montre exactement sa part', () => {
+  const oeuf = { name: 'œuf', plural: 'œufs', whole: true }, th = [1 / 3, 1 / 3, 1 / 3]
+  assert.deepEqual(said({ ...oeuf, qty: 1 }, [.5, .5]), ['1 œuf', '½ œuf', '½ œuf'])
+  assert.deepEqual(said({ ...oeuf, qty: 2 }, th), ['2 œufs', '⅔ œuf', '⅔ œuf', '⅔ œuf'])
+  assert.deepEqual(said({ name: 'oignon', plural: 'oignons', qty: 1 }, th), ['1 oignon', '⅓ oignon', '⅓ oignon', '⅓ oignon'])
+  assert.deepEqual(said({ plural: 'farine', qty: 1, unit: 'kg' }, [.97, .03]), ['1 kg de farine', '970 g de farine', '30 g de farine'])
+  assert.deepEqual(said({ plural: 'lait', qty: 1, unit: 'l' }, [.98, .02]), ['1 l de lait', '98 cl de lait', '2 cl de lait'])
+  assert.deepEqual(said({ plural: 'sucre', qty: 450, unit: 'g' }, [.444, .556]), ['450 g de sucre', '200 g de sucre', '250 g de sucre'])
+  assert.deepEqual(said({ plural: 'sucre', qty: 128, unit: 'g' }, th), ['128 g de sucre', '43 g de sucre', '42 g de sucre', '43 g de sucre'])
+})
+test('une petite part ne gonfle jamais le total', () => {
+  for (const i of [{ qty: 1, whole: true }, { qty: 1 }, { qty: 1, unit: 'kg' }, { qty: 1, unit: 'l' }, { qty: 100, unit: 'g' }, { qty: 2, unit: 'c. à s.' }]) {
+    for (const small of [.01, .03, .1, 1 / 3]) for (let n = 1; n <= 50; n++) {
+      const { total, parts } = portions(ing(i), [1 - small, small], n, 4), exact = i.qty * n / 4
+      const where = `${JSON.stringify(i)} ${small} ${n} : ${total} ${parts}`
+      assert.ok(Math.abs(parts[0] + parts[1] - total) < 1e-9, where)
+      assert.ok(parts.every(p => p > 0), where)
+      assert.ok(total <= Math.max(exact * 1.25, i.whole ? exact + .5 : 0, i.whole ? 1 : 0) + 1e-9, where)
+      if (n === 4) assert.ok(Math.abs(parts[1] - i.qty * small) <= i.qty * small * .03 + 1e-9, where)
+    }
+  }
+})

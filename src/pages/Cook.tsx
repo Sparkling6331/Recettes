@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Back from '../components/Back.tsx'
 import Notes from '../components/Notes.tsx'
@@ -13,6 +13,7 @@ import { clock } from '../timers.ts'
 import { tint } from '../tint.ts'
 import type { Recipe } from '../types.ts'
 import { allowSound, timers, useTimers } from '../useTimers.ts'
+import { useWakeLock } from '../useWakeLock.ts'
 
 export default function CookPage() {
   const { id } = useParams(), recipe = useLibrary().recipes.find(r => r.id === id)
@@ -75,6 +76,7 @@ function StepTimer({ id, minutes, label }: { id: string; minutes: number; label:
       <button className="timer" data-state={timer?.state} style={{ '--p': `${100 - remaining / total * 100}%` } as React.CSSProperties} aria-label={`${action}, ${clock(remaining)}`} onClick={run}>
         <span><b>{clock(remaining)}</b><small>{hint}</small></span>
       </button>
+      {timer?.state === 'running' && <p className="soft">Laisse l’app ouverte : le minuteur ne sonne pas si le téléphone est verrouillé.</p>}
       {timer && timer.state !== 'done' && <button className="link" onClick={() => timers.cancel(id)}>Arrêter le minuteur</button>}
     </div>
   )
@@ -111,22 +113,4 @@ function useSwipe(go: (by: number) => boolean) {
       onTouchCancel() { start.current = null; place(0) },
     },
   }
-}
-
-/** Garde l'écran allumé. Le téléphone annule la demande quand on quitte l'app : elle est refaite au retour. */
-function useWakeLock() {
-  useEffect(() => {
-    let lock: WakeLockSentinel | undefined, here = true
-    const hold = async () => {
-      if (document.hidden) return
-      try {
-        const next = await navigator.wakeLock?.request('screen')
-        if (here) lock = next
-        else next?.release()
-      } catch { /* Refusé, par exemple en économie d'énergie : on cuisine quand même. */ }
-    }
-    hold()
-    document.addEventListener('visibilitychange', hold)
-    return () => { here = false; document.removeEventListener('visibilitychange', hold); lock?.release().catch(() => {}) }
-  }, [])
 }

@@ -103,6 +103,7 @@ function IngredientCard({ ing, index, count, recipe, issues, onChange }: { ing: 
       </div>
       <datalist id="units">{UNITS.map(u => <option key={u} value={u} />)}</datalist>
       <label className="check"><input type="checkbox" checked={ing.whole} onChange={e => set({ whole: e.target.checked })} />Ne se coupe pas, comme les œufs</label>
+      <Problems at={`${field}.qty`} issues={issues} />
       <Problems at={`${field}.share`} issues={issues} />
       <Problems at={`${field}.unused`} issues={issues} />
       <details className="more">

@@ -59,3 +59,13 @@ export function moved<T>(list: T[], index: number, by: number): T[] {
 export function replaceRecipe(old: Recipe, next: Recipe): Recipe {
   return { ...next, id: old.id, photos: [...new Set([...old.photos, ...next.photos, ...old.steps.flatMap(s => s.photos)])] }
 }
+
+/** `next` est une nouvelle lecture de `old`, avant enregistrement : toutes les photos suivent, à leur étape si le compte n'a pas changé. */
+export function carryPhotos(old: Recipe, next: Recipe): Recipe {
+  const aligned = old.steps.length === next.steps.length
+  return {
+    ...next,
+    photos: [...old.photos, ...(aligned ? [] : old.steps.flatMap(s => s.photos))],
+    steps: aligned ? next.steps.map((s, i) => ({ ...s, photos: old.steps[i].photos })) : next.steps,
+  }
+}

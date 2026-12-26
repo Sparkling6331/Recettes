@@ -1,3 +1,4 @@
+import { useBusy } from '../busy.ts'
 import type { Issue } from '../importFormat.ts'
 
 /** Montre le champ concerné, en ouvrant ce qui le cache. */
@@ -22,11 +23,12 @@ export function IssueList({ issues }: { issues: Issue[] }) {
 }
 
 export default function SaveBar({ issues, onSave }: { issues: Issue[]; onSave: () => void }) {
+  const busy = useBusy()
   const blocking = issues.filter(i => i.level === 'block')
   return (
     <div className="save-bar">
       {blocking.length > 0 && <button type="button" className="link" onClick={() => show(blocking[0].field)}>{blocking.length === 1 ? 'Encore 1 point à corriger' : `Encore ${blocking.length} points à corriger`}</button>}
-      <button type="button" className="button" disabled={blocking.length > 0} onClick={onSave}>Enregistrer</button>
+      <button type="button" className="button" disabled={busy || blocking.length > 0} onClick={onSave}>{busy ? 'Ajout des photos…' : 'Enregistrer'}</button>
     </div>
   )
 }
