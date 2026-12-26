@@ -1,0 +1,146 @@
+import { useMemo, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import Back from '../components/Back.tsx'
+import Notes from '../components/Notes.tsx'
+import PhotoStrip from '../components/PhotoStrip.tsx'
+import Plate from '../components/Plate.tsx'
+import StepText from '../components/StepText.tsx'
+import { deleteRecipe } from '../db.ts'
+import { getView, setView, type View } from '../device.ts'
+import { editRecipe, useLibrary } from '../library.ts'
+import { toManger } from '../mangerExport.ts'
+import { ask, confirm, toast } from '../messages.ts'
+import { groupNotes } from '../notes.ts'
+import { duration, scaled } from '../quantities.ts'
+import { tint } from '../tint.ts'
+import type { Recipe } from '../types.ts'
+
+const MAX = 50
+const TIMES = [['prep', 'Préparation', '#d33a24'], ['cook', 'Cuisson', '#f59a23'], ['rest', 'Repos', '#8d9bc4']] as const
+
+export default function RecipePage() {
+  const { id } = useParams(), recipe = useLibrary().recipes.find(r => r.id === id)
+  if (recipe) return <Sheet key={recipe.id} recipe={recipe} />
+  return (
+    <div className="screen">
+      <Back />
+      <h1>Recette introuvable</h1>
+      <p>Elle a peut-être été supprimée, ou n’est pas encore arrivée sur cet appareil.</p>
+    </div>
+  )
+}
+
+function Sheet({ recipe }: { recipe: Recipe }) {
+  const navigate = useNavigate()
+  const { notes, categories } = useLibrary()
+  const [view, keep] = useState<View>(() => getView(recipe.id))
+  const [bumping, setBumping] = useState(false)
+  const servings = view.servings ?? recipe.servings
+  const amounts = useMemo(() => scaled(recipe, servings), [recipe, servings])
+  const grouped = useMemo(() => groupNotes(recipe, notes), [recipe, notes])
+  const change = (next: Partial<View>) => { const v = { ...view, ...next }; keep(v); setView(recipe.id, v) }
+  const count = (n: number) => { setBumping(true); change({ servings: n === recipe.servings ? null : n }) }
+  const toggle = (ing: string) => change({ checked: view.checked.includes(ing) ? view.checked.filter(x => x !== ing) : [...view.checked, ing] })
+
+  const known = TIMES.filter(([key]) => recipe[key])
+  const total = TIMES.reduce((sum, [key]) => sum + (recipe[key] ?? 0), 0)
+  const { bg, ink } = tint(recipe.id)
+
+  async function remove() {
+    if (!await confirm('Supprimer cette recette ?', 'Elle disparaîtra pour toute la famille, avec ses photos et ses notes.', 'Supprimer')) return
+    await deleteRecipe(recipe.id)
+    navigate('/', { replace: true, viewTransition: true })
+  }
+
+  async function copyForManger() {
+    const { text, missing } = toManger(recipe)
+    // Safari n'autorise la copie que juste après un appui : rien ne doit attendre avant elle.
+    let choice = 'copy'
+    if (missing.length) {
+      const answer = await ask({
+        title: 'Il manque des valeurs', text: `Poids ou valeurs nutritives à compléter : ${missing.join(', ')}. Sans elles, Manger comptera 0.`,
+        choices: [{ value: 'fill', label: 'Compléter', kind: 'main' }, { value: 'copy', label: 'Copier quand même' }],
+      })
+      if (!answer) return
+      choice = answer.choice
+    }
+    if (choice === 'fill') return navigate(`/modifier/${recipe.id}`, { viewTransition: true })
+    try {
+      await navigator.clipboard.writeText(text)
+      toast('Copiée. Dans Manger, ouvre Recettes puis « Coller une recette ».')
+    } catch { toast('Le téléphone a refusé la copie. Réessaie.') }
+  }
+
+  return (
+    <div className="screen sheet">
+      <header className="hero" style={{ background: bg, color: ink }}>
+        <div className="bar"><Back /><Link className="ghost" to={`/modifier/${recipe.id}`} viewTransition>Modifier</Link></div>
+        <Plate recipe={recipe} named />
+        <h1>{recipe.title}</h1>
+        <p className="meta"><span>{categories.find(c => c.id === recipe.category)?.name ?? 'Sans catégorie'}</span>{total > 0 && <span>{duration(total)} en tout</span>}</p>
+      </header>
+
+      <dl className="facts">
+        <div><dt>En action</dt><dd>{recipe.prep === null ? <Missing /> : duration(recipe.prep)}</dd></div>
+        <div><dt>Difficulté</dt><dd>{recipe.difficulty ?? <Missing />}</dd></div>
+        <div><dt>Coût</dt><dd>{recipe.cost ?? <Missing />}</dd></div>
+      </dl>
+      {known.length > 0 && (
+        <div className="time">
+          <div className="time-bar" aria-hidden="true">{known.map(([key, , color]) => <i key={key} style={{ flexGrow: recipe[key]!, background: color }} />)}</div>
+          <p>{known.map(([key, label, color]) => <span key={key}><i style={{ background: color }} />{label} {duration(recipe[key]!)}</span>)}</p>
+        </div>
+      )}
+
+      <PhotoStrip ids={recipe.photos} cover onChange={edit => editRecipe(recipe.id, r => { r.photos = edit(r.photos) })} />
+
+      <section>
+        <div className="bar">
+          <h2>Ingrédients</h2>
+          <div className="pax" role="group" aria-label="Nombre de personnes">
+            <button aria-label="Une personne de moins" disabled={servings <= 1} onClick={() => count(servings - 1)}>−</button>
+            <output aria-label="Personnes">{servings}</output>
+            <button aria-label="Une personne de plus" disabled={servings >= MAX} onClick={() => count(servings + 1)}>+</button>
+          </div>
+        </div>
+        <ul className="ingredients">
+          {amounts.ingredients.map(({ id, amount, name }) => (
+            <li key={id}><button aria-pressed={view.checked.includes(id)} onClick={() => toggle(id)}>
+              <b key={amount} className={bumping ? 'bump' : ''}>{amount}</b><span>{name}</span>
+            </button></li>
+          ))}
+        </ul>
+        {view.checked.length > 0 && <button className="link" onClick={() => change({ checked: [] })}>Tout décocher</button>}
+        {servings !== recipe.servings && <p className="soft">Recette prévue pour {recipe.servings}. Les temps et températures ne changent pas : surveille la cuisson et la taille du plat.</p>}
+      </section>
+
+      <section>
+        <h2>Préparation</h2>
+        <ol className="steps">
+          {recipe.steps.map((step, i) => (
+            <li key={step.id}>
+              <p><StepText segments={amounts.steps[i]} />{step.minutes ? <> <b className="minutes">{duration(step.minutes)}</b></> : null}</p>
+              <div className="extras">
+                <PhotoStrip ids={step.photos} onChange={edit => editRecipe(recipe.id, r => { const s = r.steps.find(x => x.id === step.id); if (s) s.photos = edit(s.photos) })} />
+                <Notes recipeId={recipe.id} stepId={step.id} notes={grouped.byStep[step.id]} />
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section>
+        <h2>Notes de la recette</h2>
+        <Notes recipeId={recipe.id} stepId={null} notes={grouped.recipe} />
+        {grouped.orphans.length > 0 && <><h3>Ancienne étape</h3><Notes recipeId={recipe.id} stepId={null} notes={grouped.orphans} readOnly /></>}
+      </section>
+
+      {recipe.source && <p className="soft source">Source : {/^https?:\/\//i.test(recipe.source) ? <a href={recipe.source} target="_blank" rel="noreferrer">{recipe.source}</a> : recipe.source}</p>}
+      <button className="button plain" onClick={copyForManger}>Copier pour Manger</button>
+      <button className="link danger" onClick={remove}>Supprimer la recette</button>
+      {recipe.steps.length > 0 && <Link className="fab" to={`/cuisine/${recipe.id}?p=${servings}&e=1`} state={{ sheet: true }} viewTransition>Cuisiner</Link>}
+    </div>
+  )
+}
+
+const Missing = () => <span className="missing">à compléter</span>

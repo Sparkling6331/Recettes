@@ -3,55 +3,72 @@ import { normalize } from './text.ts'
 
 const COOKING_SPOONS = ['c. à s.', 'c. à c.']
 /** Unités écrites avec une virgule ; les autres prennent des fractions (½, ¼). */
-const METRIC = ['g', 'kg', 'ml', 'cl', 'l']
+const METRIC = ['g', 'kg', 'ml', 'cl', 'dl', 'l']
 /** Unités qui sont des mots, donc avec un pluriel. */
 const isWord = (unit: string) => unit !== '' && !METRIC.includes(unit) && !COOKING_SPOONS.includes(unit)
 
-/** Le pas d'arrondi, choisi d'après la plus petite quantité à afficher. */
-function stepFor(ing: Ingredient, smallest: number): number {
-  if (ing.whole) return 1
-  if (ing.unit === 'g' || ing.unit === 'ml') return smallest < 20 ? 1 : 5
-  if (ing.unit === 'cl') return smallest < 10 ? 0.5 : 1
-  if (ing.unit === 'kg' || ing.unit === 'l') return 0.05
-  return COOKING_SPOONS.includes(ing.unit) ? 0.25 : 0.5
+/** Les pas d'arrondi possibles, du plus gros au plus fin. */
+const STEPS: Record<string, number[]> = {
+  g: [5, 1, 0.1], ml: [5, 1, 0.1], kg: [0.05, 0.005, 0.001], l: [0.05, 0.005, 0.001], cl: [1, 0.5, 0.1], dl: [0.5, 0.1, 0.01],
+  'c. à s.': [0.25, 1 / 3], 'c. à c.': [0.25, 1 / 3],
 }
+const COUNTED = [0.5, 0.25, 1 / 3]
+/** Un pas de 5 g ne vaut que si rien, dans la recette, ne pèse moins de quatre fois ce pas. */
+const COARSE = [5, 0.05]
 
 const clean = (n: number) => Math.round(n * 1e6) / 1e6
+const snap = (n: number, step: number) => clean(Math.round(n / step) * step)
+const near = (n: number, exact: number, margin: number) => n > 0 && Math.abs(n - exact) <= exact * margin + 1e-6
 
 /**
  * La quantité d'un ingrédient pour `servings` personnes, et ce qu'en prend chaque étape.
- * Le total est toujours la somme des parts, et rien ne bouge au nombre de personnes d'origine.
+ * Le total est toujours la somme des parts. Au nombre de personnes d'origine, il ne bouge pas et chaque part est la bonne à 3 % près.
  */
 export function portions(ing: Ingredient, shares: number[], servings: number, base: number): { total: number | null; parts: (number | null)[] } {
   if (ing.qty === null) return { total: null, parts: shares.map(() => null) }
-  const exact = ing.qty * servings / base
-  const step = stepFor(ing, exact * Math.min(1, ...shares))
-  const snap = (n: number) => clean(Math.round(n / step) * step)
-  const target = servings === base ? ing.qty : Math.max(step, snap(exact))
-  if (!shares.length) return { total: target, parts: [] }
+  const same = servings === base, exact = ing.qty * servings / base
+  const smallest = exact * Math.min(1, ...shares)
+  const steps = (STEPS[ing.unit] ?? COUNTED).filter(step => !COARSE.includes(step) || (!same && smallest >= step * 4 - 1e-9))
+
+  let total = clean(exact)
+  if (!same) {
+    if (ing.whole) total = Math.max(1, Math.round(exact))
+    else {
+      const step = steps.find(s => near(snap(exact, s), exact, 0.1))
+      if (step) total = snap(exact, step)
+    }
+  }
 
   // Arrondir le cumul, et non chaque part, garde une somme exacte. Pendant la saisie, les parts peuvent être incomplètes.
   const complete = Math.abs(shares.reduce((a, b) => a + b, 0) - 1) < 0.001
-  let share = 0, given = 0
-  const parts = shares.map((s, i) => {
-    share += s
-    const until = complete && i === shares.length - 1 ? target : snap(target * share)
-    const part = clean(until - given)
-    given = until
-    // Une étape qui utilise un ingrédient en montre toujours un peu.
-    return part > 0 ? part : step
-  })
-  return { total: complete ? clean(parts.reduce((a, b) => a + b, 0)) : target, parts }
+  const split = (round: (n: number) => number) => {
+    let share = 0, given = 0
+    return shares.map((s, i) => {
+      share += s
+      const until = complete && i === shares.length - 1 ? total : round(total * share)
+      const part = clean(until - given)
+      given = until
+      return part
+    })
+  }
+  // Le pas le plus gros qui ne fausse aucune part ; sinon, pas d'arrondi.
+  for (const step of ing.whole ? [1, ...steps] : steps) {
+    const parts = split(n => snap(n, step))
+    if (parts.every((part, i) => near(part, total * shares[i], same ? 0.03 : 0.25))) return { total, parts }
+  }
+  return { total, parts: split(clean) }
 }
 
-const FRACTIONS: Record<string, string> = { '0.25': '¼', '0.5': '½', '0.75': '¾' }
+const FRACTIONS: [number, string][] = [[1 / 4, '¼'], [1 / 3, '⅓'], [1 / 2, '½'], [2 / 3, '⅔'], [3 / 4, '¾']]
 
 function amountText(ing: Ingredient, amount: number): string {
   let n = amount, unit = ing.unit
   if (unit === 'kg' && n < 1) { n *= 1000; unit = 'g' }
   if (unit === 'l' && n < 1) { n *= 100; unit = 'cl' }
-  const whole = Math.floor(n), fraction = METRIC.includes(unit) ? undefined : FRACTIONS[clean(n - whole)]
-  const number = fraction ? (whole ? `${whole} ${fraction}` : fraction) : String(clean(n)).replace('.', ',')
+  const whole = Math.floor(n), fraction = METRIC.includes(unit) ? undefined : FRACTIONS.find(([f]) => Math.abs(n - whole - f) < 0.005)?.[1]
+  const precision = unit === 'kg' || unit === 'l' ? 1000 : 100
+  const rounded = Math.round(n * precision) / precision || Number(n.toPrecision(1))
+  const number = fraction ? (whole ? `${whole} ${fraction}` : fraction) : String(rounded).replace('.', ',')
   // En français, le pluriel commence à 2.
   return [number, isWord(unit) && n >= 2 ? `${unit}s` : unit].filter(Boolean).join(' ')
 }

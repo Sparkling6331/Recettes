@@ -13,12 +13,13 @@ Règles :
 - categorie : une seule parmi {CATEGORIES}.
 - difficulte : Facile, Moyen ou Difficile. cout : €, €€ ou €€€, estimé pour une personne.
 - preparation (temps où l'on travaille), cuisson, repos, minutes : en minutes.
-- unite : g, kg, ml, cl, l, c. à s., c. à c., pincée, sachet, tranche, ou "" si l'ingrédient se compte. quantite : null pour « à volonté ».
+- unite : g, kg, ml, cl, dl, l, c. à s., c. à c., pincée, sachet, tranche, ou "" si l'ingrédient se compte. quantite : null pour « à volonté ».
 - indivisible : true pour ce qui ne se coupe pas, comme les œufs.
 - grammes, calories, proteines, lipides, glucides : estimés pour toute la quantité de l'ingrédient.
 - Dans texte, n'écris jamais une quantité d'ingrédient : mets {1}, {2}… qui renvoient aux usages de l'étape, dans l'ordre. L'app écrit à la place « 200 g de sucre » ou « 3 œufs ». Les durées et températures restent dans le texte.
 - part : fraction de l'ingrédient utilisée à cette étape. Les parts d'un ingrédient font 1 au total.
 - libelle et libelles : seulement si l'étape n'en utilise qu'une partie nommée autrement (blancs, jaunes, zestes).
+- Si les mêmes œufs sont séparés, avec les jaunes dans une étape et les blancs dans une autre, crée un ingrédient pour chaque partie : « jaune d'œuf » et « blanc d'œuf », chacun avec sa quantité.
 - source : le lien, ou le titre du livre.
 - Écris des étapes courtes, à l'impératif, en français.`
 
@@ -38,11 +39,14 @@ const asObject = (v: unknown): Raw => (v && typeof v === 'object' && !Array.isAr
 const asList = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
 const asText = (v: unknown): string => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '')
 
-/** Accepte 0.5, "0,5", "1/2", "1 1/2" et "50 %". */
-function asNumber(v: unknown): number | null {
+const GLYPHS: Record<string, string> = { '½': '1/2', '⅓': '1/3', '⅔': '2/3', '¼': '1/4', '¾': '3/4' }
+
+/** Accepte 0.5, "0,5", "1 500", "1/2", "1 1/2", "1½" et "50 %". */
+export function asNumber(v: unknown): number | null {
   if (typeof v === 'number') return Number.isFinite(v) && v >= 0 ? v : null
   if (typeof v !== 'string') return null
-  const m = v.trim().replace(',', '.').match(/^(?:(\d+)\s+)?(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+))?\s*(%?)/)
+  const text = v.replace(/[½⅓⅔¼¾]/g, c => ` ${GLYPHS[c]}`).replace(/\s+/g, ' ').trim().replace(/(\d) (?=\d{3}(?!\d|\/))/g, '$1').replace(',', '.')
+  const m = text.match(/^(?:(\d+) (?=\d+ ?\/))?(\d+(?:\.\d+)?)(?: ?\/ ?(\d+))? ?(%?)/)
   if (!m) return null
   const n = Number(m[1] ?? 0) + Number(m[2]) / Number(m[3] ?? 1)
   return Number.isFinite(n) ? (m[4] ? n / 100 : n) : null
@@ -56,11 +60,11 @@ export const DIFFICULTIES: readonly Difficulty[] = ['Facile', 'Moyen', 'Difficil
 export const COSTS: readonly Cost[] = ['€', '€€', '€€€']
 
 const UNITS: [RegExp, string][] = [
-  [/^(g|gr|grammes?)$/, 'g'], [/^(kg|kilos?|kilogrammes?)$/, 'kg'], [/^(ml|millilitres?)$/, 'ml'], [/^(cl|centilitres?)$/, 'cl'], [/^(l|litres?)$/, 'l'],
-  [/^(c\.? ?a\.? ?s\.?|cas|cs|cuill(eres?|\.)? a soupe)$/, 'c. à s.'], [/^(c\.? ?a\.? ?c\.?|cac|cc|cuill(eres?|\.)? a cafe)$/, 'c. à c.'],
+  [/^(g|gr|grammes?)$/, 'g'], [/^(kg|kilos?|kilogrammes?)$/, 'kg'], [/^(ml|millilitres?)$/, 'ml'], [/^(cl|centilitres?)$/, 'cl'], [/^(dl|decilitres?)$/, 'dl'], [/^(l|litres?)$/, 'l'],
+  [/^(cas|cs|c(uil(l(eres?)?)?)?\.? ?a\.? ?s(oupe)?\.?)$/, 'c. à s.'], [/^(cac|cc|c(uil(l(eres?)?)?)?\.? ?a\.? ?c(afe)?\.?)$/, 'c. à c.'],
   [/^(pieces?|unites?)$/, ''],
 ]
-function asUnit(v: unknown): string {
+export function asUnit(v: unknown): string {
   const text = asText(v), plain = normalize(text)
   const known = UNITS.find(([pattern]) => pattern.test(plain))
   return known ? known[1] : text.replace(/s$/, '')
@@ -104,7 +108,11 @@ function extract(text: string): Raw | null {
   return null
 }
 
-export function readReply(text: string, categories: Category[]): { recipe: Recipe; error?: undefined } | { recipe?: undefined; error: string } {
+/** Une quantité que l'app n'a pas su lire : `said` est ce que disait la réponse. */
+export interface Unread { ing: string; said: string }
+const FREELY = /volonte|gout|besoin|^q\.? ?s/
+
+export function readReply(text: string, categories: Category[]): { recipe: Recipe; unread: Unread[]; error?: undefined } | { recipe?: undefined; error: string } {
   const raw = extract(text)
   if (!raw) {
     return { error: text.includes('"titre"')
@@ -112,10 +120,12 @@ export function readReply(text: string, categories: Category[]): { recipe: Recip
       : 'Aucune recette dans ce texte. Si l’IA n’a pas pu lire le lien ou la photo, colle le texte de la page dans ta demande.' }
   }
 
-  const ids = new Map<string, string>()
+  const ids = new Map<string, string>(), unread: Unread[] = []
   const ingredients: Ingredient[] = asList(raw.ingredients).map(asObject).map(i => {
     const id = crypto.randomUUID(), name = asText(i.nom) || asText(i.pluriel)
     ids.set(asText(i.id), id)
+    const said = asText(i.quantite)
+    if (said && asNumber(i.quantite) === null && !FREELY.test(normalize(said))) unread.push({ ing: id, said })
     return {
       id, name, plural: asText(i.pluriel) || name,
       qty: asNumber(i.quantite) || null, unit: asUnit(i.unite), whole: i.indivisible === true,
@@ -136,7 +146,7 @@ export function readReply(text: string, categories: Category[]): { recipe: Recip
   for (const { id } of ingredients) settleShares(steps.flatMap(s => s.uses).filter(u => u.ing === id))
   for (const use of steps.flatMap(s => s.uses)) if (Number.isNaN(use.share)) use.share = 0
 
-  return { recipe: {
+  return { unread, recipe: {
     id: crypto.randomUUID(),
     title: asText(raw.titre),
     category: findCategory(asText(raw.categorie), categories),
@@ -145,6 +155,23 @@ export function readReply(text: string, categories: Category[]): { recipe: Recip
     prep: asNumber(raw.preparation), cook: asNumber(raw.cuisson), rest: asNumber(raw.repos),
     source: asText(raw.source), ingredients, steps, photos: [],
   } }
+}
+
+/** La recette au format de l'IA, telle que corrigée à l'écran. */
+export function writeReply(recipe: Recipe, categories: Category[]): string {
+  const ids = new Map(recipe.ingredients.map((i, n) => [i.id, `i${n + 1}`]))
+  return JSON.stringify({
+    format: 'recettes-1', titre: recipe.title, categorie: categories.find(c => c.id === recipe.category)?.name ?? '', personnes: recipe.servings || null,
+    difficulte: recipe.difficulty, cout: recipe.cost, preparation: recipe.prep, cuisson: recipe.cook, repos: recipe.rest, source: recipe.source,
+    ingredients: recipe.ingredients.map(i => ({
+      id: ids.get(i.id), nom: i.name, pluriel: i.plural, quantite: i.qty, unite: i.unit, indivisible: i.whole,
+      grammes: i.grams, calories: i.kcal, proteines: i.protein, lipides: i.fat, glucides: i.carbs,
+    })),
+    etapes: recipe.steps.map(s => ({
+      texte: s.text, minutes: s.minutes,
+      usages: s.uses.map(u => ({ ingredient: ids.get(u.ing) ?? '', part: u.share, ...(u.label && { libelle: u.label, libelles: u.labelPlural }) })),
+    })),
+  }, null, 1)
 }
 
 /** Trois fois 0,33 veut dire trois tiers ; une part oubliée veut dire tout, si l'ingrédient ne sert qu'une fois. */
@@ -163,7 +190,7 @@ const findCategory = (name: string, categories: Category[]) => categories.find(c
 /** `block` empêche d'enregistrer. `field` désigne le champ, par exemple « steps.2.text ». */
 export interface Issue { level: 'block' | 'warn'; field: string; message: string }
 
-const QUANTITY = /\d\s*(?:g|gr|grammes?|kg|ml|cl|l|litres?|c\. ?à ?[sc]|cuill\p{L}*|pincées?|sachets?|tranches?)(?![\p{L}’'])/iu
+const QUANTITY = /\d\s*(?:g|gr|grammes?|kg|ml|cl|dl|l|litres?|c\. ?à ?[sc]|cuill\p{L}*|pincées?|sachets?|tranches?)(?![\p{L}’'])/iu
 
 function hardQuantity(text: string, ingredients: Ingredient[]): boolean {
   const bare = text.replace(/\{\d+\}/g, ' ')
@@ -191,7 +218,9 @@ export function check(recipe: Recipe): Issue[] {
   recipe.ingredients.forEach((ing, i) => {
     const name = ing.plural || ing.name || `Ingrédient ${i + 1}`
     if (!ing.name.trim()) block(`ingredients.${i}.name`, `Ingrédient ${i + 1} : nom manquant`)
-    const shares = recipe.steps.flatMap(s => s.uses).filter(u => u.ing === ing.id).map(u => u.share)
+    const uses = recipe.steps.flatMap(s => s.uses).filter(u => u.ing === ing.id), shares = uses.map(u => u.share)
+    const labels = new Set(uses.map(u => u.labelPlural || u.label).filter(Boolean))
+    if (labels.size > 1) warn(`ingredients.${i}.share`, `${name} : plusieurs étapes en prennent des parties différentes (${[...labels].join(', ')}). Si elles viennent des mêmes ${name}, fais-en des ingrédients séparés, sinon les quantités seront fausses`)
     if (!shares.length) {
       if (recipe.steps.length) warn(`ingredients.${i}.unused`, `${name} : n’apparaît dans aucune étape`)
     } else if (ing.qty !== null) {

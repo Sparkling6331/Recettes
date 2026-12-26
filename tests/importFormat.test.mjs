@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { buildFixRequest, buildRequest, check, readReply } from '../src/importFormat.ts'
+import { asNumber, buildFixRequest, buildRequest, check, readReply, writeReply } from '../src/importFormat.ts'
 import { scaled } from '../src/quantities.ts'
 
 const all = JSON.parse(readFileSync(new URL('./fixtures/recipes.json', import.meta.url)))
@@ -132,4 +132,37 @@ test('l’exemple donné dans la demande suit ses propres règles', () => {
   const r = readReply(buildRequest(['Desserts']), cats).recipe
   assert.deepEqual(blocks(r).sort(), ['category', 'title'], 'seuls les champs laissés vides bloquent')
   assert.deepEqual(scaled(r, 4).uses, [['3 œufs'], ['2 blancs']])
+})
+
+test('nombres écrits à la main', () => {
+  for (const [t, n] of [['1 000', 1000], ['1 500', 1500], ['1\u202f500,5', 1500.5], ['½', .5], ['1½', 1.5], ['2 ¼', 2.25], ['⅓', 1 / 3], ['1 1/2', 1.5], ['3/4', .75], ['12', 12], ['2 à 3', 2], ['', null], ['une poignée', null]]) {
+    assert.equal(asNumber(t), n, t)
+  }
+})
+
+test('quantité illisible : signalée, au lieu de devenir « à volonté » en silence', () => {
+  const { recipe, unread } = readReply(reply(r => { r.ingredients[2].quantite = 'une poignée' }), cats)
+  assert.deepEqual(unread, [{ ing: recipe.ingredients[2].id, said: 'une poignée' }])
+  assert.deepEqual(readReply(reply(r => { r.ingredients[2].quantite = null }), cats).unread, [])
+  assert.deepEqual(readReply(reply(r => { r.ingredients[2].quantite = 'à volonté' }), cats).unread, [])
+})
+
+test('cuillères et décilitres', () => {
+  const units = { 'c. à soupe': 'c. à s.', 'c à soupe': 'c. à s.', 'C. à café': 'c. à c.', 'cuil. à café': 'c. à c.', dl: 'dl', décilitres: 'dl' }
+  for (const [given, kept] of Object.entries(units)) assert.equal(read(r => { r.ingredients[0].unite = given }).ingredients[0].unit, kept, given)
+})
+
+test('jaunes et blancs qui se partagent les mêmes œufs : signalé', () => {
+  const r = edit(r => { r.steps[1].uses[2] = { ...r.steps[1].uses[2], label: 'jaune', labelPlural: 'jaunes' } })
+  assert.ok(check(r).some(i => i.level === 'warn' && i.field === 'ingredients.3.share' && /jaunes, blancs/.test(i.message)))
+  assert.match(buildRequest([]), /un ingrédient pour chaque partie/)
+})
+
+test('la demande de correction porte la recette telle que corrigée à l’écran', () => {
+  const r = edit(r => { r.title = 'Tarte de Camille'; r.steps[0].text = 'Précuis {1}.'; r.ingredients[1].qty = null; r.cost = null })
+  const back = readReply(writeReply(r, cats), cats).recipe
+  const bare = x => JSON.parse(JSON.stringify(scaled(x, 6)).replace(/"id":"[^"]*"/g, '""'.replace('""', '"id":""')))
+  assert.deepEqual(bare(back), bare(r))
+  assert.deepEqual([back.title, back.category, back.cost, back.prep, back.source], ['Tarte de Camille', 'desserts', null, 40, r.source])
+  assert.deepEqual(check(back), check(r))
 })

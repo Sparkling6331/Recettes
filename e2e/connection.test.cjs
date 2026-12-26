@@ -18,6 +18,7 @@ test('relier par le script, tester, puis inviter un second téléphone', async (
   await a.page.getByRole('alert').getByText(/script\.google\.com/).waitFor()
   await a.page.getByLabel('Adresse du script').fill(` ${SCRIPT.url} `)
   await a.page.getByRole('button', { name: 'Relier cet appareil' }).click()
+  await a.page.getByText('Cet appareil est relié', { exact: true }).waitFor()
   await a.page.getByRole('button', { name: 'Tester la connexion' }).click()
   await a.page.getByText('Tout fonctionne sur cet appareil.').waitFor()
   await a.shot('reglages-test-reussi')
