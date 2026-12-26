@@ -1,0 +1,214 @@
+import 'fake-indexeddb/auto'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { deleteRecipe, openDb } from '../src/db.ts'
+import { ApiError } from '../src/sync/api.ts'
+import { createEngine } from '../src/sync/engine.ts'
+import { loadPhoto, storePhoto } from '../src/sync/photos.ts'
+import { loadScript, memoryStore } from './helpers/script.mjs'
+
+const handle = loadScript()
+let n = 0
+
+/** Un appareil : sa base locale, et le vrai script au bout d'un réseau que l'on peut couper. */
+function device(store) {
+  const net = { code: 'bon', offline: false, broken: false, losesReplyOf: null, refuses: null, calls: [] }
+  const callScript = async (action, fields) => {
+    net.calls.push(action)
+    if (net.offline) throw new ApiError('unreachable')
+    if (net.broken || net.refuses === action) throw new ApiError('failure')
+    const answer = handle({ ...fields, code: net.code, action }, { code: 'bon', store, lock: f => f() })
+    if (net.losesReplyOf === action) { net.losesReplyOf = null; throw new ApiError('unreachable') }
+    if (!answer.ok) throw new ApiError(answer.error)
+    return answer
+  }
+  const db = openDb(`essai-${++n}`), engine = createEngine(db, () => net.unlinked ? null : callScript)
+  return { db, engine, net, callScript, sync: () => engine.syncNow(), ids: async () => (await db.recipes.toArray()).map(r => r.id).sort() }
+}
+const recipe = (id, more = {}) => ({ id, title: id, category: 'plats', servings: 4, difficulty: null, cost: null, prep: null, cook: null, rest: null, source: '', ingredients: [], steps: [], photos: [], ...more })
+const pair = () => { const store = memoryStore(); return { store, a: device(store), b: device(store) } }
+
+test('ce que l’un ajoute arrive chez l’autre', async () => {
+  const { a, b } = pair()
+  await a.db.recipes.add(recipe('r1')); await a.sync(); await b.sync()
+  assert.deepEqual(await b.ids(), ['r1'])
+  assert.equal(b.engine.state().status, 'ok')
+  assert.ok(b.engine.state().lastSync > 0)
+})
+
+test('les huit catégories de départ sont là, sans être envoyées', async () => {
+  const { a, store } = pair()
+  assert.equal(await a.db.categories.count(), 8)
+  await a.db.recipes.add(recipe('r1')); await a.sync()
+  assert.deepEqual(JSON.parse(store.read()).tables.categories, [])
+  await a.db.categories.delete('sauces'); await a.sync()
+  const b = device(store); await b.sync()
+  assert.equal(await b.db.categories.count(), 7)
+})
+
+test('deux ajouts simultanés : conflit, relecture, rien n’est perdu', async () => {
+  const { a, b } = pair()
+  await a.db.recipes.add(recipe('r0')); await a.sync(); await b.sync()
+  await a.db.recipes.add(recipe('r1')); await b.db.recipes.add(recipe('r2'))
+  await Promise.all([a.sync(), b.sync()]); await a.sync(); await b.sync()
+  assert.deepEqual(await a.ids(), ['r0', 'r1', 'r2'])
+  assert.deepEqual(await b.ids(), ['r0', 'r1', 'r2'])
+})
+
+test('modification : la plus récente arrive chez l’autre', async () => {
+  const { a, b } = pair()
+  await a.db.recipes.add(recipe('r1')); await a.sync(); await b.sync()
+  await b.db.recipes.update('r1', { title: 'Nouveau' }); await b.sync(); await a.sync()
+  assert.equal((await a.db.recipes.get('r1')).title, 'Nouveau')
+})
+
+test('suppression propagée, notes comprises, sans retour', async () => {
+  const { a, b } = pair()
+  await a.db.recipes.add(recipe('r1'))
+  await a.db.notes.add({ id: 'n1', recipeId: 'r1', stepId: null, author: 'A', text: 't', createdAt: 1 })
+  await a.sync(); await b.sync()
+  await deleteRecipe('r1', b.db); await b.sync(); await a.sync(); await b.sync()
+  assert.deepEqual([await a.ids(), await b.ids(), await a.db.notes.count()], [[], [], 0])
+})
+
+test('rien de nouveau : une seule lecture, aucun enregistrement', async () => {
+  const { a } = pair()
+  await a.db.recipes.add(recipe('r1')); await a.sync()
+  a.net.calls.length = 0
+  await a.sync()
+  assert.deepEqual(a.net.calls, ['read'])
+})
+
+test('réponse perdue après enregistrement : le nouvel essai ne duplique rien', async () => {
+  const { a, b } = pair()
+  a.net.losesReplyOf = 'write'
+  await a.db.recipes.add(recipe('r1')); await a.sync()
+  assert.equal(a.engine.state().status, 'offline')
+  assert.equal(a.engine.state().pending, true)
+  await b.sync(); await b.db.recipes.update('r1', { title: 'Vu par B' }); await b.sync()
+  await a.sync(); await b.sync()
+  assert.equal(await b.db.recipes.count(), 1)
+  assert.equal((await a.db.recipes.get('r1')).title, 'Vu par B')
+  assert.equal(a.engine.state().pending, false)
+})
+
+test('page d’erreur Google : état error, modification en attente, données lisibles', async () => {
+  const { a } = pair()
+  a.net.broken = true
+  await a.db.recipes.add(recipe('r1')); await a.sync()
+  assert.equal(a.engine.state().status, 'error')
+  assert.match(a.engine.state().message, /Réessaie/)
+  assert.equal(a.engine.state().pending, true)
+  assert.deepEqual(await a.ids(), ['r1'])
+  a.net.broken = false; await a.sync()
+  assert.equal(a.engine.state().status, 'ok')
+})
+
+test('code changé : état refused, données gardées', async () => {
+  const { a } = pair()
+  await a.db.recipes.add(recipe('r1')); await a.sync()
+  a.net.code = 'ancien'; await a.sync()
+  assert.equal(a.engine.state().status, 'refused')
+  assert.deepEqual(await a.ids(), ['r1'])
+})
+
+test('base abîmée dans le Drive : rien n’est écrasé, ni ici ni là-bas', async () => {
+  const { a, store } = pair()
+  await a.db.recipes.add(recipe('r1'))
+  const damaged = '{"app":"recettes","version":1,"tables":{"recipes":3},"deleted":{}}'
+  store.write(damaged); await a.sync()
+  assert.equal(a.engine.state().status, 'error')
+  assert.equal(store.read(), damaged)
+  assert.deepEqual(await a.ids(), ['r1'])
+})
+
+test('sans invitation : tout reste sur l’appareil', async () => {
+  const { a, store } = pair()
+  a.net.unlinked = true
+  await a.db.recipes.add(recipe('r1')); await a.sync()
+  assert.equal(a.engine.state().status, 'local')
+  assert.equal(store.read(), null)
+})
+
+const bytes = new Uint8Array([255, 216, 0, 7]).buffer
+
+test('photo hors ligne : envoyée au retour, lisible chez l’autre puis hors ligne', async () => {
+  const { a, b, store } = pair()
+  a.net.offline = true
+  const id = await storePhoto(bytes, a.db)
+  await a.db.recipes.add(recipe('r1', { photos: [id] })); await a.sync()
+  assert.equal(store.adds, 0)
+  a.net.offline = false; await a.sync(); await b.sync()
+  assert.equal(store.adds, 1)
+  assert.deepEqual(new Uint8Array(await loadPhoto(id, b.db, b.callScript)), new Uint8Array(bytes))
+  b.net.offline = true
+  assert.ok(await loadPhoto(id, b.db, b.callScript), 'gardée sur l’appareil')
+  await a.sync()
+  assert.equal(store.adds, 1, 'envoyée une seule fois')
+})
+
+test('photo en échec : la recette est quand même synchronisée, la photo réessayée', async () => {
+  const { a, b, store } = pair()
+  a.net.refuses = 'photoAdd'
+  await a.db.recipes.add(recipe('r1', { photos: [await storePhoto(bytes, a.db)] })); await a.sync(); await b.sync()
+  assert.deepEqual(await b.ids(), ['r1'])
+  assert.equal(a.engine.state().pending, true, 'il reste une photo à envoyer')
+  a.net.refuses = null; await a.sync()
+  assert.equal(store.adds, 1)
+  assert.equal(a.engine.state().pending, false)
+})
+
+test('photo d’étape envoyée aussi, photo que rien ne cite gardée sur place', async () => {
+  const { a, store } = pair()
+  await storePhoto(bytes, a.db)
+  await a.db.recipes.add(recipe('r1', { steps: [{ id: 's', text: '', minutes: null, uses: [], photos: [await storePhoto(bytes, a.db)] }] }))
+  await a.sync()
+  assert.equal(store.adds, 1)
+})
+
+test('photo à la corbeille seulement si plus aucune recette ne la cite, après synchronisation réussie', async () => {
+  const { a, store } = pair()
+  const id = await storePhoto(bytes, a.db)
+  await a.db.recipes.bulkAdd([recipe('r1', { photos: [id] }), recipe('r2', { photos: [id] })]); await a.sync()
+  await deleteRecipe('r1', a.db); await a.sync()
+  assert.deepEqual(store.trashed, [])
+  a.net.offline = true; await deleteRecipe('r2', a.db); await a.sync()
+  assert.deepEqual(store.trashed, [])
+  a.net.offline = false; await a.sync()
+  assert.deepEqual(store.trashed, [id])
+  assert.equal(await a.db.photos.count(), 0)
+})
+
+test('rejoindre en repartant de la base : l’appareil est vidé, la base est intacte', async () => {
+  const { a, b, store } = pair()
+  await a.db.recipes.add(recipe('commune')); await a.sync()
+  await b.db.recipes.add(recipe('locale'))
+  await b.engine.prepareJoin('replace'); await b.sync()
+  assert.deepEqual(await b.ids(), ['commune'])
+  assert.equal(await b.db.categories.count(), 8)
+  assert.deepEqual(JSON.parse(store.read()).tables.recipes.map(r => r.id), ['commune'])
+})
+
+test('rejoindre en ajoutant ses recettes : tout est réuni, photos comprises', async () => {
+  const { a, store } = pair()
+  const id = await storePhoto(bytes, a.db)
+  await a.db.recipes.add(recipe('r1', { photos: [id] })); await a.sync()
+  const other = memoryStore(), moved = device(other)
+  await moved.db.recipes.add(recipe('r1', { photos: [id] })); await moved.db.photos.add({ id, data: bytes, queued: 0 })
+  await moved.engine.prepareJoin('merge'); await moved.sync()
+  assert.deepEqual([store.adds, other.adds], [1, 1])
+})
+
+test('une modification faite pendant l’échange part juste après', async () => {
+  const { a, store } = pair()
+  await a.db.recipes.add(recipe('r1'))
+  const write = store.write.bind(store)
+  let during
+  store.write = text => { during ??= a.db.recipes.add(recipe('r2')); return write(text) }
+  const first = a.sync()
+  while (!during) await new Promise(done => setTimeout(done))
+  await during
+  await Promise.all([first, a.sync()])
+  assert.equal(a.engine.state().pending, false)
+  assert.deepEqual(JSON.parse(store.read()).tables.recipes.map(r => r.id), ['r1', 'r2'])
+})

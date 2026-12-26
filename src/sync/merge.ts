@@ -1,0 +1,93 @@
+import type { Category, Note, Recipe } from '../types.ts'
+
+export const SYNC_TABLES = ['recipes', 'notes', 'categories'] as const
+export type SyncTable = (typeof SYNC_TABLES)[number]
+
+export interface SyncRow { id: string; updatedAt?: number }
+export interface Tables { recipes: Recipe[]; notes: Note[]; categories: Category[] }
+export type Deleted = Record<SyncTable, Record<string, number>>
+export interface Snapshot { app: 'recettes'; version: 1; tables: Tables; deleted: Deleted }
+
+type Rows = Record<SyncTable, SyncRow[]>
+
+export function emptyPer<T>(make: () => T): Record<SyncTable, T> {
+  return Object.fromEntries(SYNC_TABLES.map(t => [t, make()])) as Record<SyncTable, T>
+}
+
+const stamp = (r: SyncRow) => r.updatedAt ?? 0
+const byId = (a: SyncRow, b: SyncRow) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+
+/** JSON aux clés triées, sans `undefined` : un même contenu donne un même texte. */
+export function canonical(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(canonical).join(',')}]`
+  if (v && typeof v === 'object') {
+    return `{${Object.entries(v)
+      .filter(([, x]) => x !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([k, x]) => `${JSON.stringify(k)}:${canonical(x)}`)
+      .join(',')}}`
+  }
+  return JSON.stringify(v) ?? 'null'
+}
+
+function mergeDeleted(a: Deleted, b: Deleted): Deleted {
+  const out = emptyPer<Record<string, number>>(() => ({}))
+  for (const t of SYNC_TABLES) {
+    for (const src of [a[t], b[t]]) {
+      for (const [id, ts] of Object.entries(src ?? {})) out[t][id] = Math.max(out[t][id] ?? 0, ts)
+    }
+  }
+  return out
+}
+
+/** Une ligne connue au dernier passage et absente maintenant a été supprimée sur cet appareil. */
+export function detectDeletions(tables: Tables, known: Partial<Record<SyncTable, string[]>>, deleted: Deleted, now: number): Deleted {
+  const out = mergeDeleted(deleted, emptyPer(() => ({})))
+  for (const t of SYNC_TABLES) {
+    const present = new Set((tables as Rows)[t].map(r => r.id))
+    for (const id of known[t] ?? []) if (!present.has(id)) out[t][id] = Math.max(now, out[t][id] ?? 0)
+  }
+  return out
+}
+
+/** Ligne par ligne, la modification la plus récente gagne ; une suppression gagne sur tout ce qui n'est pas plus récent qu'elle. */
+export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
+  const deleted = mergeDeleted(local.deleted, remote.deleted)
+  const tables: Rows = emptyPer(() => [])
+  for (const t of SYNC_TABLES) {
+    const rows = new Map((local.tables as Rows)[t].map(r => [r.id, r]))
+    for (const r of (remote.tables as Rows)[t]) {
+      const mine = rows.get(r.id)
+      if (!mine || stamp(r) >= stamp(mine)) rows.set(r.id, r)
+    }
+    for (const r of rows.values()) {
+      if ((deleted[t][r.id] ?? -1) >= stamp(r)) continue
+      delete deleted[t][r.id]
+      tables[t].push(r)
+    }
+    tables[t].sort(byId)
+  }
+  return { app: 'recettes', version: 1, tables: tables as Tables, deleted }
+}
+
+/** Les catégories fournies avec l'app et jamais modifiées (date 0) n'ont pas à être dans le fichier. */
+export function forUpload(s: Snapshot): Snapshot {
+  const tables: Rows = emptyPer(() => [])
+  for (const t of SYNC_TABLES) tables[t] = (s.tables as Rows)[t].filter(r => stamp(r) > 0).sort(byId)
+  return { ...s, tables: tables as Tables }
+}
+
+export function parseSnapshot(text: string): Snapshot {
+  let d
+  try { d = JSON.parse(text) } catch { throw new Error('La base du Drive est illisible. Rien n’a été modifié.') }
+  if (d?.app !== 'recettes' || !d.tables || !d.deleted) throw new Error('Le fichier du Drive n’est pas une base Recettes.')
+  if (d.version !== 1) throw new Error('La base vient d’une version plus récente. Mets l’app à jour.')
+  for (const t of SYNC_TABLES) {
+    d.tables[t] ??= []
+    d.deleted[t] ??= {}
+    if (!Array.isArray(d.tables[t]) || !d.tables[t].every((r: SyncRow | null) => typeof r?.id === 'string')) {
+      throw new Error('La base du Drive est abîmée. Rien n’a été modifié.')
+    }
+  }
+  return d
+}

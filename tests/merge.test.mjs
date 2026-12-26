@@ -1,0 +1,56 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { detectDeletions, emptyPer, forUpload, mergeSnapshots, parseSnapshot } from '../src/sync/merge.ts'
+
+const snap = (notes = [], deleted = {}) => ({
+  app: 'recettes', version: 1,
+  tables: { ...emptyPer(() => []), notes },
+  deleted: { ...emptyPer(() => ({})), notes: deleted },
+})
+const ids = s => s.tables.notes.map(r => r.id)
+
+test('deux notes ajoutées en même temps sont gardées', () =>
+  assert.deepEqual(ids(mergeSnapshots(snap([{ id: 'a', updatedAt: 5 }]), snap([{ id: 'b', updatedAt: 5 }]))), ['a', 'b']))
+
+test('la modification la plus récente gagne, dans les deux sens', () => {
+  const a = snap([{ id: 'a', updatedAt: 9, text: 'neuf' }]), b = snap([{ id: 'a', updatedAt: 5, text: 'vieux' }])
+  assert.equal(mergeSnapshots(a, b).tables.notes[0].text, 'neuf')
+  assert.equal(mergeSnapshots(b, a).tables.notes[0].text, 'neuf')
+})
+
+test('une suppression se propage, sauf si la ligne est modifiée ensuite', () => {
+  assert.deepEqual(ids(mergeSnapshots(snap([], { a: 8 }), snap([{ id: 'a', updatedAt: 5 }]))), [])
+  const kept = mergeSnapshots(snap([], { a: 8 }), snap([{ id: 'a', updatedAt: 9 }]))
+  assert.deepEqual(ids(kept), ['a'])
+  assert.deepEqual(kept.deleted.notes, {})
+})
+
+test('une ligne absente du Drive sans marque de suppression n’est jamais perdue', () =>
+  assert.deepEqual(ids(mergeSnapshots(snap([{ id: 'a', updatedAt: 5 }]), snap())), ['a']))
+
+test('seules les lignes déjà connues comptent comme supprimées', () =>
+  assert.deepEqual(detectDeletions(snap([{ id: 'a' }]).tables, { notes: ['a', 'b'] }, snap().deleted, 50).notes, { b: 50 }))
+
+test('la fusion est stable et identique sur les deux appareils', () => {
+  const a = snap([{ id: 'a', updatedAt: 5 }, { id: 'c', updatedAt: 2 }], { b: 7 })
+  const b = snap([{ id: 'b', updatedAt: 6 }, { id: 'c', updatedAt: 4 }])
+  const m = mergeSnapshots(a, b)
+  assert.deepEqual(m, mergeSnapshots(b, a))
+  assert.deepEqual(m, mergeSnapshots(m, b))
+})
+
+test('une catégorie de départ non modifiée n’est pas envoyée', () => {
+  const s = snap()
+  s.tables.categories = [{ id: 'plats', updatedAt: 0 }, { id: 'desserts', updatedAt: 3 }]
+  assert.deepEqual(forUpload(s).tables.categories.map(c => c.id), ['desserts'])
+})
+
+test('un fichier illisible, étranger ou plus récent est refusé', () => {
+  for (const t of ['', '{}', 'null', '{"app":"manger","version":1,"tables":{},"deleted":{}}', '{"app":"recettes","version":1,"tables":{"notes":3},"deleted":{}}', '{"app":"recettes","version":1,"tables":{"notes":[{}]},"deleted":{}}']) {
+    assert.throws(() => parseSnapshot(t), undefined, t)
+  }
+  assert.throws(() => parseSnapshot('{"app":"recettes","version":2,"tables":{},"deleted":{}}'), /Mets l’app à jour/)
+})
+
+test('la base vide créée par le test de connexion est lisible', () =>
+  assert.deepEqual(parseSnapshot('{"app":"recettes","version":1,"tables":{},"deleted":{}}'), snap()))
