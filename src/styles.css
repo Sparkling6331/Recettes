@@ -234,6 +234,9 @@ details.card > summary { font-weight: 600; min-height: 28px; overflow-wrap: anyw
 ::view-transition-new(root) { animation: .4s cubic-bezier(.25, 1.2, .4, 1) both pop; }
 @keyframes fade-out { to { opacity: 0; } }
 @keyframes pop { from { opacity: 0; scale: .94; } }
+/* Safari : seulement l'opacité, car un déplacement décalerait les boutons fixes. */
+.fade .screen { animation: appear .25s; }
+@keyframes appear { from { opacity: .2; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; transition: none !important; }
