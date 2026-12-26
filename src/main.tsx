@@ -1,15 +1,18 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import '@fontsource-variable/bodoni-moda'
 import '@fontsource-variable/figtree'
 import '@fontsource-variable/gabarito'
 import './styles.css'
 import App from './App.tsx'
+import { wearLook } from './device.ts'
 import { cleanPhotos } from './draft.ts'
 import { startSync } from './sync/sync.ts'
 import { avoidSafariFreeze } from './transitions.ts'
 import { startUpdateChecks } from './update.ts'
 
 avoidSafariFreeze()
+wearLook()
 startUpdateChecks()
 startSync()
 cleanPhotos().catch(() => {})

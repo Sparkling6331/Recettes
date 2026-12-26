@@ -16,6 +16,8 @@ const COUNTED = [0.5, 0.25, 1 / 3]
 /** Un pas de 5 g ne vaut que si rien, dans la recette, ne pèse moins de quatre fois ce pas. */
 const COARSE = [5, 0.05]
 
+export const MAX_SERVINGS = 50
+
 const clean = (n: number) => Math.round(n * 1e6) / 1e6
 const snap = (n: number, step: number) => clean(Math.round(n / step) * step)
 const near = (n: number, exact: number, margin: number) => n > 0 && Math.abs(n - exact) <= exact * margin + 1e-6

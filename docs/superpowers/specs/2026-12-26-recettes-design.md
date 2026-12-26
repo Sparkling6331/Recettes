@@ -60,14 +60,28 @@ Planification de repas, liste de courses, autres langues que le français, appel
 
 `recettes-maquette.html`, dans ce dossier, style **Marché** uniquement : aplats de couleur par recette, typographies Gabarito et Figtree, grandes cartes, assiette ou photo qui se transforme d'un écran à l'autre, ressorts. C'est une maquette jetable : on reprend l'apparence et les gestes, pas le code. Les polices sont embarquées dans l'app pour le hors ligne.
 
+**Relief (1.5.0)** : l'accueil est en 3D, avec trois affichages au choix dans Réglages, propres à chaque appareil.
+
+| Affichage | Principe |
+|---|---|
+| **La table** (par défaut) | Cartes épaisses à faire défiler, qui se redressent en montant ; la plus rapide avec beaucoup de recettes |
+| **Le présentoir** | Une grande carte à la fois, à balayer, les voisines tournées |
+| **Fashion** | Des couvertures de magazine qui avancent sur un podium ; habille toute l'app (blanc, noir, rouge à lèvres, titres en Bodoni Moda, angles vifs) |
+
+- Toucher une carte la retourne : ingrédients, nombre de personnes, **Voir la recette**, **Cuisiner**.
+- L'assiette est en volume : photo de couverture, sinon un plat dessiné choisi d'après le titre (`src/dishes.ts`).
+- Fiche, cuisine, import et saisie restent à plat : on y lit et on y écrit.
+- Seules les cartes proches de l'écran portent une assiette. « Réduire les animations » remet tout à plat.
+- Safari : pas de fonction `perspective()` dans une carte (affichage faux), la propriété CSS seulement ; la fermeture ne dépend jamais de la fin d'une animation.
+
 ## Écrans
 
-1. **Accueil** : recherche (voir ci-dessous), filtres par catégorie, cartes avec temps total, difficulté, coût et photo de couverture (à défaut, une illustration générique). Bouton **Importer**.
+1. **Accueil** : recherche (voir ci-dessous), filtres par catégorie, cartes avec temps total, difficulté, coût et photo de couverture (à défaut, un plat dessiné). Bouton **Importer**.
 2. **Fiche** : photos, temps en action, difficulté, coût, barre préparation / cuisson / repos, nombre de personnes, ingrédients à cocher, étapes avec photos et notes, notes de recette, boutons **Cuisiner**, **Modifier**, **Copier pour Manger**.
 3. **Mode cuisine** : une étape par écran, balayage, quantités de l'étape, photos de l'étape, minuteur, note, écran maintenu allumé. Un minuteur lancé continue quand on change d'étape.
 4. **Import** : copier la demande, coller la réponse, corriger, enregistrer.
 5. **Éditeur** : tous les champs, pour la saisie à la main et les corrections.
-6. **Réglages** : invitation à la base partagée, état de la synchronisation, prénom, catégories, corbeille.
+6. **Réglages** : invitation à la base partagée, état de la synchronisation, prénom, affichage des recettes, catégories, corbeille.
 
 L'app fonctionne sans invitation (données sur l'appareil) ; l'invitation active la synchronisation et le partage.
 

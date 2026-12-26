@@ -2,7 +2,7 @@ import { useState } from 'react'
 import Back from '../components/Back.tsx'
 import Bin from '../components/Bin.tsx'
 import Categories from '../components/Categories.tsx'
-import { getName, setName } from '../device.ts'
+import { getLook, getName, setLook, setName, type Look } from '../device.ts'
 import { useLibrary } from '../library.ts'
 import { ask, confirm, toast } from '../messages.ts'
 import type { JoinMode, SyncState } from '../sync/engine.ts'
@@ -11,9 +11,16 @@ import { join, leave, syncNow, useSync } from '../sync/sync.ts'
 import { testConnection } from '../sync/testConnection.ts'
 import { APP_VERSION } from '../update.ts'
 
+const CHOICES: [Look, string, string][] = [
+  ['table', 'La table', 'Des cartes en relief à faire défiler.'],
+  ['rail', 'Le présentoir', 'Une grande carte à la fois, à balayer.'],
+  ['fashion', 'Fashion', 'Des couvertures de magazine sur un podium. Toute l’app change de style.'],
+]
+
 export default function Settings() {
   const [name, keepName] = useState(getName)
   const [link, keep] = useState<Link | null>(getLink)
+  const [look, keepLook] = useState(getLook)
   const sync = useSync()
   return (
     <div className="screen">
@@ -24,6 +31,17 @@ export default function Settings() {
         <label htmlFor="name">Affiché à côté de tes notes</label>
         <input id="name" value={name} onChange={e => { keepName(e.target.value); setName(e.target.value) }} autoComplete="given-name" />
       </section>
+      <fieldset className="card looks">
+        <legend><h2>Affichage des recettes</h2></legend>
+        {CHOICES.map(([value, title, text]) => (
+          <label key={value} data-look={value}>
+            <input type="radio" name="look" checked={look === value} onChange={() => { keepLook(value); setLook(value) }} />
+            <i aria-hidden="true"><b /><b /><b /></i>
+            <span><strong>{title}</strong>{text}</span>
+          </label>
+        ))}
+        <p className="soft">Ce choix ne change que cet appareil.</p>
+      </fieldset>
       {link && <Shared link={link} sync={sync} onLeave={() => keep(null)} />}
       {(!link || sync.status === 'refused') && <Join onJoin={() => keep(getLink())} />}
       <Categories />

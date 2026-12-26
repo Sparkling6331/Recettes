@@ -11,11 +11,10 @@ import { editRecipe, useLibrary } from '../library.ts'
 import { toManger } from '../mangerExport.ts'
 import { ask, confirm, toast } from '../messages.ts'
 import { groupNotes } from '../notes.ts'
-import { duration, scaled } from '../quantities.ts'
+import { duration, MAX_SERVINGS, scaled } from '../quantities.ts'
 import { tint } from '../tint.ts'
 import type { Recipe } from '../types.ts'
 
-const MAX = 50
 const TIMES = [['prep', 'Préparation', '#d33a24'], ['cook', 'Cuisson', '#f59a23'], ['rest', 'Repos', '#8d9bc4']] as const
 
 export default function RecipePage() {
@@ -76,7 +75,7 @@ function Sheet({ recipe }: { recipe: Recipe }) {
     <div className="screen sheet">
       <header className="hero" style={{ background: bg, color: ink }}>
         <div className="bar"><Back /><Link className="ghost" to={`/modifier/${recipe.id}`} viewTransition>Modifier</Link></div>
-        <Plate recipe={recipe} named />
+        <Plate recipe={recipe} />
         <h1>{recipe.title}</h1>
         <p className="meta"><span>{categories.find(c => c.id === recipe.category)?.name ?? 'Sans catégorie'}</span>{total > 0 && <span>{duration(total)} en tout</span>}</p>
       </header>
@@ -101,7 +100,7 @@ function Sheet({ recipe }: { recipe: Recipe }) {
           <div className="pax" role="group" aria-label="Nombre de personnes">
             <button aria-label="Une personne de moins" disabled={servings <= 1} onClick={() => count(servings - 1)}>−</button>
             <output aria-label="Personnes">{servings}</output>
-            <button aria-label="Une personne de plus" disabled={servings >= MAX} onClick={() => count(servings + 1)}>+</button>
+            <button aria-label="Une personne de plus" disabled={servings >= MAX_SERVINGS} onClick={() => count(servings + 1)}>+</button>
           </div>
         </div>
         <ul className="ingredients">

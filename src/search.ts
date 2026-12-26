@@ -5,8 +5,10 @@ const LINKS = new Set(['a', 'au', 'aux', 'd', 'de', 'des', 'du', 'en', 'et', 'l'
 const wordsOf = (text: string) => normalize(text).split(/[^a-z0-9]+/).filter(Boolean)
 const singular = (word: string) => (word.length > 3 ? word.replace(/s$|(?<=[aeo]u)x$/, '') : word)
 
+export interface Found { recipe: Recipe; hits: string[] }
+
 /** Chaque mot cherché doit commencer un mot du titre ou d'un ingrédient. `hits` : les ingrédients trouvés. */
-export function search(recipes: Recipe[], query: string, category: string | null): { recipe: Recipe; hits: string[] }[] {
+export function search(recipes: Recipe[], query: string, category: string | null): Found[] {
   const wanted = wordsOf(query).filter(w => !LINKS.has(w)).map(singular)
   const found = (words: string[], w: string) => words.some(x => x.startsWith(w))
   return recipes.flatMap(recipe => {

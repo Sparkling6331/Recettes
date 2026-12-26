@@ -13,6 +13,25 @@ function write(key: string, value: unknown) {
 export const getName = () => read(NAME, '')
 export const setName = (name: string) => write(NAME, name.trim())
 
+/** L'affichage des recettes : cartes à faire défiler, une grande carte à la fois, ou le défilé, qui habille aussi toute l'app. */
+export const LOOKS = ['table', 'rail', 'fashion'] as const
+export type Look = typeof LOOKS[number]
+const LOOK = 'recettes.look'
+export function getLook(): Look {
+  const saved = read<Look>(LOOK, 'table')
+  return LOOKS.includes(saved) ? saved : 'table'
+}
+export function setLook(look: Look) {
+  write(LOOK, look)
+  wearLook()
+}
+/** Pose le style sur toute la page, y compris la barre d'état du téléphone. */
+export function wearLook() {
+  const fashion = getLook() === 'fashion'
+  document.documentElement.classList.toggle('fashion', fashion)
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', fashion ? '#ffffff' : '#fffdf6')
+}
+
 type Entry = [string, View]
 export const getView = (id: string): View => read<Entry[]>(VIEWS, []).find(([key]) => key === id)?.[1] ?? { servings: null, checked: [] }
 export const setView = (id: string, view: View) =>

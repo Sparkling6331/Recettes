@@ -8,7 +8,7 @@ import { getView } from '../device.ts'
 import { useLibrary } from '../library.ts'
 import { toast } from '../messages.ts'
 import { groupNotes } from '../notes.ts'
-import { scaled } from '../quantities.ts'
+import { MAX_SERVINGS, scaled } from '../quantities.ts'
 import { clock } from '../timers.ts'
 import { tint } from '../tint.ts'
 import type { Recipe } from '../types.ts'
@@ -26,7 +26,7 @@ const between = (n: number, max: number, otherwise: number) => (Number.isInteger
 function Cook({ recipe }: { recipe: Recipe }) {
   const navigate = useNavigate(), { state } = useLocation(), [params, setParams] = useSearchParams()
   const { notes } = useLibrary()
-  const servings = between(Number(params.get('p')), 50, getView(recipe.id).servings ?? recipe.servings)
+  const servings = between(Number(params.get('p')), MAX_SERVINGS, getView(recipe.id).servings ?? recipe.servings)
   const index = between(Number(params.get('e')), recipe.steps.length, 1) - 1
   const step = recipe.steps[index], last = index === recipe.steps.length - 1
   const amounts = useMemo(() => scaled(recipe, servings), [recipe, servings])
