@@ -103,7 +103,7 @@ Deux personnes qui modifient la même recette en même temps : la dernière modi
 2. Dans Claude ou ChatGPT, on colle la demande et on ajoute le lien, la photo ou le texte.
 3. **Coller la réponse** : l'app lit un bloc JSON, même entouré de texte.
 
-Règles demandées à l'IA : toutes les quantités dans les emplacements et jamais en dur dans le texte ; macros et grammes estimés par ingrédient ; coût estimé ; en cas d'information introuvable, champ vide plutôt qu'inventé.
+Règles demandées à l'IA : toutes les quantités dans les emplacements et jamais en dur dans le texte ; macros et grammes estimés par ingrédient ; coût estimé ; en cas d'information introuvable, champ vide plutôt qu'inventé ; plusieurs photos lues comme une seule recette ; estimations calées sur les valeurs nutritionnelles de la source quand elle en donne.
 
 Contrôles avant enregistrement :
 

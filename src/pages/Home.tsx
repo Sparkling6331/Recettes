@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useViewTransitionState } from 'react-router-dom'
 import Plate from '../components/Plate.tsx'
 import { useLibrary } from '../library.ts'
@@ -16,6 +16,7 @@ export default function Home() {
   const { recipes, categories } = useLibrary()
   const sync = useSync()
   const [filter, setFilter] = useState(last)
+  const field = useRef<HTMLInputElement>(null)
   const change = (next: Partial<typeof last>) => { last = { ...filter, ...next }; setFilter(last) }
   const used = categories.filter(c => c.id === filter.category || recipes.some(r => r.category === c.id))
   const found = search(recipes, filter.query, filter.category)
@@ -31,7 +32,14 @@ export default function Home() {
       )}
 
       {recipes.length ? <>
-        <input type="search" value={filter.query} onChange={e => change({ query: e.target.value })} aria-label="Rechercher" placeholder="Recette ou ingrédient" enterKeyHint="search" />
+        <div className="search">
+          <input ref={field} type="search" value={filter.query} onChange={e => change({ query: e.target.value })} aria-label="Rechercher" placeholder="Recette ou ingrédient" enterKeyHint="search" />
+          {filter.query && (
+            <button aria-label="Effacer la recherche" onClick={() => { change({ query: '' }); field.current?.focus() }}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" /><path d="m8 8 8 8m0-8-8 8" /></svg>
+            </button>
+          )}
+        </div>
         <div className="chips" role="group" aria-label="Catégories">
           <button aria-pressed={!filter.category} onClick={() => change({ category: null })}>Toutes</button>
           {used.map(c => <button key={c.id} aria-pressed={filter.category === c.id} onClick={() => change({ category: c.id })}>{c.name}</button>)}

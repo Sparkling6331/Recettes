@@ -128,6 +128,11 @@ test('la demande cite les catégories, et la correction cite les points et la r�
   assert.ok(fix.includes('{"titre":"X"}'))
 })
 
+test('la demande dit quoi faire de plusieurs photos et des valeurs imprimées', () => {
+  const request = buildRequest(['Desserts'])
+  for (const rule of [/Plusieurs photos ou textes montrent une seule et même recette/, /exactement comme dans la source/, /Ignore les publicités/, /coût de la recette par le coût d'une portion/, /leur total par personne y corresponde/]) assert.match(request, rule)
+})
+
 test('l’exemple donné dans la demande suit ses propres règles', () => {
   const r = readReply(buildRequest(['Desserts']), cats).recipe
   assert.deepEqual(blocks(r).sort(), ['category', 'title'], 'seuls les champs laissés vides bloquent')

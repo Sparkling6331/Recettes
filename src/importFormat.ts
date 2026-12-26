@@ -1,7 +1,7 @@
 import type { Category, Cost, Difficulty, Ingredient, Recipe, Step } from './types.ts'
 import { normalize } from './text.ts'
 
-const REQUEST = `Transforme la recette que je te donne (lien, photo ou texte, dans ce message ou le suivant) en un seul bloc JSON, sans commentaire.
+const REQUEST = `Transforme la recette que je te donne (lien, photos ou texte, dans ce message ou le suivant) en un seul bloc JSON, sans commentaire.
 
 {"format":"recettes-1","titre":"","categorie":"","personnes":4,"difficulte":"Facile","cout":"€","preparation":0,"cuisson":0,"repos":0,"source":"",
 "ingredients":[{"id":"i1","nom":"œuf","pluriel":"œufs","quantite":5,"unite":"","indivisible":true,"grammes":275,"calories":390,"proteines":34,"lipides":27,"glucides":2}],
@@ -10,12 +10,15 @@ const REQUEST = `Transforme la recette que je te donne (lien, photo ou texte, da
 
 Règles :
 - N'invente rien : si une information manque et ne s'estime pas, mets null. Si tu ne peux pas lire le lien ou la photo, dis-le au lieu de répondre en JSON.
+- Plusieurs photos ou textes montrent une seule et même recette : lis tout avant de répondre. Ignore les publicités, les menus et les boutons.
+- Recopie quantités, durées et températures exactement comme dans la source. Avant de répondre, relis-la : aucun ingrédient ni aucune étape ne doit manquer.
+- personnes : si le nombre n'est pas indiqué, divise le coût de la recette par le coût d'une portion, ou le poids total par le poids d'une portion. Sinon, mets null.
 - categorie : une seule parmi {CATEGORIES}.
 - difficulte : Facile, Moyen ou Difficile. cout : €, €€ ou €€€, estimé pour une personne.
 - preparation (temps où l'on travaille), cuisson, repos, minutes : en minutes.
 - unite : g, kg, ml, cl, dl, l, c. à s., c. à c., pincée, sachet, tranche, ou "" si l'ingrédient se compte. quantite : null pour « à volonté ».
 - indivisible : true pour ce qui ne se coupe pas, comme les œufs.
-- grammes, calories, proteines, lipides, glucides : estimés pour toute la quantité de l'ingrédient.
+- grammes, calories, proteines, lipides, glucides : estimés pour toute la quantité de l'ingrédient. Si la source donne les valeurs par portion, ajuste tes estimations pour que leur total par personne y corresponde.
 - Dans texte, n'écris jamais une quantité d'ingrédient : mets {1}, {2}… qui renvoient aux usages de l'étape, dans l'ordre. L'app écrit à la place « 200 g de sucre » ou « 3 œufs ». Les durées et températures restent dans le texte.
 - part : fraction de l'ingrédient utilisée à cette étape. Les parts d'un ingrédient font 1 au total.
 - libelle et libelles : seulement si l'étape n'en utilise qu'une partie nommée autrement (blancs, jaunes, zestes).
