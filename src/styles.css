@@ -58,6 +58,8 @@ input, textarea, select { width: 100%; padding: 12px 14px; border: 2px solid var
 
 /* ---------- Éléments partagés ---------- */
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.brand { display: flex; align-items: center; gap: min(12px, 2.6vw); min-width: 0; font-size: min(34px, 9vw); }
+.brand img { flex: none; border-radius: 11px; }
 .row { display: flex; gap: 18px; }
 .soft { color: var(--soft); font-size: 14px; }
 .link { min-height: 44px; font-weight: 700; text-align: left; text-decoration: underline; text-underline-offset: 3px; align-self: flex-start; display: inline-flex; align-items: center; }

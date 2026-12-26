@@ -23,7 +23,7 @@ export default function Home() {
   return (
     <div className="screen home">
       <header className="bar">
-        <h1>Recettes</h1>
+        <h1 className="brand"><img src={`${import.meta.env.BASE_URL}icons/icon.svg`} alt="" width="44" height="44" />Recettes</h1>
         <Link className="ghost" to="/reglages" viewTransition>Réglages</Link>
       </header>
       {(sync.status === 'refused' || sync.status === 'outdated' || sync.status === 'error' || (sync.status === 'unreachable' && sync.pending)) && (

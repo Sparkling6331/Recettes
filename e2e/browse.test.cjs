@@ -83,6 +83,7 @@ test('chercher, ouvrir, adapter, cocher, noter, photographier, et tout retrouver
   await page.getByRole('button', { name: 'Fermer' }).click()
   await page.getByRole('button', { name: 'Retour' }).click()
   await page.getByRole('heading', { name: 'Recettes', exact: true }).waitFor()
+  await page.waitForFunction(() => document.querySelector('.brand img').naturalWidth > 0)
   assert.deepEqual(p.errors, [])
 })
 
