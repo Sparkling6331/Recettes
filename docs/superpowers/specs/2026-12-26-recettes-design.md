@@ -15,7 +15,7 @@ Un livre de recettes familial, au même endroit, consulté et suivi sur le tél�
 - Ajouter des photos à la recette et à chaque étape.
 - Partager la base entre les membres de la famille.
 - Envoyer une recette vers l'app `manger`.
-- Navigation fluide et animée, style « Marché ».
+- Navigation fluide et animée, style « Marché ». Sur Safari, un simple fondu : une transition native inachevée y bloque tous les boutons.
 
 ## Hors périmètre
 

@@ -6,8 +6,10 @@ import './styles.css'
 import App from './App.tsx'
 import { cleanPhotos } from './draft.ts'
 import { startSync } from './sync/sync.ts'
+import { avoidSafariFreeze } from './transitions.ts'
 import { startUpdateChecks } from './update.ts'
 
+avoidSafariFreeze()
 startUpdateChecks()
 startSync()
 cleanPhotos().catch(() => {})
