@@ -1,5 +1,5 @@
 import Dexie from 'dexie'
-import { fromSync, seedCategories, type RecettesDb } from '../db.ts'
+import { emptyBin, fromSync, seedCategories, type RecettesDb } from '../db.ts'
 import type { Recipe } from '../types.ts'
 import { ApiError, type ApiErrorKind } from './api.ts'
 import { canonical, detectDeletions, emptyPer, forUpload, knownRows, mergeSnapshots, parseSnapshot, SYNC_TABLES, type Deleted, type Known, type Snapshot, type SyncRow, type Tables } from './merge.ts'
@@ -134,6 +134,7 @@ export function createEngine(db: RecettesDb, getCall: () => CallScript | null, s
     await sendBase(call, unsent)
     sent = editsAtStart
     await emptyTrash(call)
+    await emptyBin(db)
     const pending = edits !== sent || (await queuedPhotos()).length > 0
     setState({ status: getCall() ? 'ok' : 'local', pending, lastSync: Date.now() })
   }
@@ -145,7 +146,7 @@ export function createEngine(db: RecettesDb, getCall: () => CallScript | null, s
       return again ?? running
     }
     const call = getCall()
-    if (!call) { if (state.status !== 'local') setState({ status: 'local' }); return Promise.resolve() }
+    if (!call) { if (state.status !== 'local') setState({ status: 'local' }); return emptyBin(db).catch(() => {}) }
     // Une vérification de routine ne fait pas clignoter l'indicateur.
     if (state.pending || state.status !== 'ok') setState({ status: 'syncing' })
     running = exchange(call)

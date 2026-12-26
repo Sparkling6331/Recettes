@@ -57,9 +57,38 @@ export class RecettesDb extends Dexie {
 export const openDb = (name = 'Recettes') => new RecettesDb(name)
 export const db = openDb()
 
+// ---------- Corbeille ----------
+
+export const KEPT_DAYS = 30
+const DAY = 86_400_000
+
+/** La recette reste dans la base, avec ses notes et ses photos : chacun peut la restaurer. */
+export async function trashRecipe(id: string, base = db): Promise<void> {
+  await base.recipes.update(id, { deletedAt: Date.now() })
+}
+
+export async function restoreRecipe(id: string, base = db): Promise<void> {
+  await base.recipes.where('id').equals(id).modify(recipe => { delete recipe.deletedAt })
+}
+
+/** Jours restants avant l'effacement. */
+export const binDays = (recipe: Recipe, now: number) => Math.ceil((recipe.deletedAt! - now) / DAY) + KEPT_DAYS
+
+/** Supprime pour de bon, sans retour possible. */
 export async function deleteRecipe(id: string, base = db): Promise<void> {
+  await base.transaction('rw', base.recipes, base.notes, () => erase([id], base))
+}
+
+/** Efface ce qui a dépassé le délai. À n'appeler qu'une fois à jour : la recette a pu être restaurée ailleurs. */
+export async function emptyBin(base = db): Promise<void> {
+  const limit = Date.now() - KEPT_DAYS * DAY
   await base.transaction('rw', base.recipes, base.notes, async () => {
-    await base.recipes.delete(id)
-    await base.notes.where('recipeId').equals(id).delete()
+    const old = await base.recipes.filter(r => r.deletedAt !== undefined && r.deletedAt < limit).primaryKeys()
+    if (old.length) await erase(old, base)
   })
+}
+
+async function erase(ids: string[], base: RecettesDb): Promise<void> {
+  await base.recipes.bulkDelete(ids)
+  await base.notes.where('recipeId').anyOf(ids).delete()
 }

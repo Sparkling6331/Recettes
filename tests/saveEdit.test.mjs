@@ -62,3 +62,11 @@ test('réponse corrigée : toutes les photos suivent', () => {
   assert.deepEqual([carryPhotos(old, tarte).photos, carryPhotos(old, tarte).steps[1].photos], [['c'], ['e']])
   assert.deepEqual(carryPhotos(old, { ...tarte, steps: tarte.steps.slice(1) }).photos, ['c', 'e'])
 })
+
+test('recette mise à la corbeille pendant ma saisie : l’enregistrer la remet dans le livre', async () => {
+  const db = openDb('corbeille')
+  await db.recipes.add({ ...tarte, deletedAt: Date.now() })
+  const { recipe } = await saveEdit(tarte, { ...tarte, title: 'Moi' }, null, db)
+  const kept = await db.recipes.get(tarte.id)
+  assert.deepEqual([recipe.id, kept.title, 'deletedAt' in kept], [tarte.id, 'Moi', false])
+})

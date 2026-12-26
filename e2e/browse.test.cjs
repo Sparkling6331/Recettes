@@ -114,7 +114,7 @@ test('modifier et supprimer : seulement ses propres notes', async () => {
   assert.deepEqual(p.errors, [])
 })
 
-test('deux téléphones : recette et photo arrivent, puis disparaissent', async () => {
+test('deux téléphones : recette et photo arrivent, passent par la corbeille, puis disparaissent', async () => {
   const a = await app.phone(), b = await app.phone({ store: a.store })
   const link = p => p.page.evaluate(l => localStorage.setItem('recettes.link', JSON.stringify(l)), SCRIPT)
   await app.open(a.page); await link(a)
@@ -134,8 +134,33 @@ test('deux téléphones : recette et photo arrivent, puis disparaissent', async 
   await b.page.getByRole('button', { name: 'Supprimer', exact: true }).click()
   await b.page.getByText('Ton livre est vide.').waitFor()
   await b.page.waitForTimeout(2000)
-  assert.equal(a.store.trashed.length, 1)
   await a.page.reload()
   await a.page.getByText('Recette introuvable').waitFor()
+
+  // L'autre téléphone la restaure depuis la corbeille, photo comprise.
+  assert.equal(a.store.trashed.length, 0)
+  await a.page.goto(`${app.site}#/reglages`)
+  await a.page.getByText('Corbeille (1)').click()
+  await a.page.getByText('Effacée dans 30 jours').waitFor()
+  await a.page.locator('.version').scrollIntoViewIfNeeded()
+  await a.shot('corbeille')
+  await a.page.getByRole('button', { name: 'Restaurer Tarte au citron meringuée' }).click()
+  await a.page.getByText('La corbeille est vide.').waitFor()
+  await a.page.waitForTimeout(2000)
+  await b.page.reload()
+  await b.page.locator('.block img.plate').waitFor()
+
+  // Supprimée pour de bon.
+  await b.page.locator('.block').click()
+  await b.page.getByRole('button', { name: 'Supprimer la recette' }).click()
+  await b.page.getByRole('button', { name: 'Supprimer', exact: true }).click()
+  await b.page.getByText('Ton livre est vide.').waitFor()
+  await b.page.goto(`${app.site}#/reglages`)
+  await b.page.getByText('Corbeille (1)').click()
+  await b.page.getByRole('button', { name: 'Supprimer définitivement Tarte au citron meringuée' }).click()
+  await b.page.getByRole('button', { name: 'Supprimer définitivement', exact: true }).click()
+  await b.page.getByText('La corbeille est vide.').waitFor()
+  await b.page.waitForTimeout(2000)
+  assert.equal(a.store.trashed.length, 1)
   assert.deepEqual([...a.errors, ...b.errors], [])
 })

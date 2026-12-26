@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { deleteRecipe, openDb } from '../src/db.ts'
+import { deleteRecipe, KEPT_DAYS, openDb, restoreRecipe, trashRecipe } from '../src/db.ts'
+import { readLibrary } from '../src/library.ts'
 import { ApiError } from '../src/sync/api.ts'
 import { saveEdit } from '../src/saveEdit.ts'
 import { createEngine } from '../src/sync/engine.ts'
@@ -236,4 +237,52 @@ test('modifier une recette pendant que l’autre y ajoute une photo : rien n’e
   await a.sync(); await b.sync()
   const seen = await b.db.recipes.get('r1')
   assert.deepEqual([seen.title, seen.cook, seen.photos, store.trashed], ['Tarte', 35, [id], []])
+})
+
+// ---------- Corbeille ----------
+
+const DAY = 86_400_000
+const shown = async d => { const { recipes, bin } = await readLibrary(d.db); return [recipes.map(r => r.id), bin.map(r => r.id)] }
+const note = { id: 'n1', recipeId: 'r1', stepId: null, author: 'A', text: 't', createdAt: 1 }
+
+test('corbeille : partagée, puis restaurée chez tous avec ses notes et ses photos', async () => {
+  const { a, b, store } = pair()
+  const id = await storePhoto(bytes, a.db)
+  await a.db.recipes.add(recipe('r1', { photos: [id] })); await a.db.notes.add(note); await a.sync(); await b.sync()
+  await trashRecipe('r1', b.db); await b.sync(); await a.sync()
+  assert.deepEqual([await shown(a), await shown(b), store.trashed], [[[], ['r1']], [[], ['r1']], []])
+  await restoreRecipe('r1', a.db); await a.sync(); await b.sync()
+  assert.deepEqual([await shown(b), await b.db.notes.count(), store.trashed], [[['r1'], []], 1, []])
+  assert.equal('deletedAt' in await b.db.recipes.get('r1'), false)
+})
+
+test('corbeille : effacée partout après le délai, photos comprises, pas avant', async () => {
+  const { a, b, store } = pair()
+  const id = await storePhoto(bytes, a.db)
+  await a.db.recipes.bulkAdd([recipe('r1', { photos: [id], deletedAt: Date.now() - (KEPT_DAYS + 1) * DAY }), recipe('r2', { deletedAt: Date.now() - (KEPT_DAYS - 1) * DAY })])
+  await a.db.notes.add(note)
+  await a.sync(); await a.sync(); await b.sync()
+  assert.deepEqual([await a.ids(), await b.ids(), await b.db.notes.count(), store.trashed], [['r2'], ['r2'], 0, [id]])
+})
+
+test('corbeille : un appareil longtemps éteint n’efface pas une recette restaurée entre-temps', async () => {
+  const { a, b } = pair()
+  const old = Date.now() - (KEPT_DAYS + 10) * DAY
+  await a.db.recipes.add(recipe('r1', { deletedAt: Date.now() })); await a.sync(); await b.sync()
+  await restoreRecipe('r1', a.db); await a.sync()
+  // B s'est arrêté juste après la suppression, il y a longtemps.
+  await b.db.recipes.toCollection().modify(r => { r.deletedAt = old })
+  const late = await b.db.recipes.get('r1'), now = await a.db.recipes.get('r1')
+  await a.db.recipes.update('r1', { updatedAt: Math.max(late.updatedAt, now.updatedAt) + 1 }); await a.sync()
+  b.net.offline = true; await b.sync()
+  assert.deepEqual(await b.ids(), ['r1'])
+  b.net.offline = false; await b.sync(); await a.sync()
+  assert.deepEqual([await shown(a), await shown(b)], [[['r1'], []], [['r1'], []]])
+})
+
+test('corbeille : un appareil jamais relié l’efface aussi après le délai', async () => {
+  const { a } = pair()
+  a.net.unlinked = true
+  await a.db.recipes.bulkAdd([recipe('r1', { deletedAt: 1 }), recipe('r2')]); await a.sync()
+  assert.deepEqual(await a.ids(), ['r2'])
 })

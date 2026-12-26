@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Back from '../components/Back.tsx'
+import Bin from '../components/Bin.tsx'
 import Categories from '../components/Categories.tsx'
 import { getName, setName } from '../device.ts'
 import { useLibrary } from '../library.ts'
@@ -26,6 +27,7 @@ export default function Settings() {
       {link && <Shared link={link} sync={sync} onLeave={() => keep(null)} />}
       {(!link || sync.status === 'refused') && <Join onJoin={() => keep(getLink())} />}
       <Categories />
+      <Bin />
       <p className="version">Version {APP_VERSION}</p>
     </div>
   )

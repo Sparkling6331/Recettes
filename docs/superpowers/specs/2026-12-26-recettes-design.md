@@ -67,7 +67,7 @@ Planification de repas, liste de courses, autres langues que le français, appel
 3. **Mode cuisine** : une étape par écran, balayage, quantités de l'étape, photos de l'étape, minuteur, note, écran maintenu allumé. Un minuteur lancé continue quand on change d'étape.
 4. **Import** : copier la demande, coller la réponse, corriger, enregistrer.
 5. **Éditeur** : tous les champs, pour la saisie à la main et les corrections.
-6. **Réglages** : invitation à la base partagée, état de la synchronisation, prénom, catégories.
+6. **Réglages** : invitation à la base partagée, état de la synchronisation, prénom, catégories, corbeille.
 
 L'app fonctionne sans invitation (données sur l'appareil) ; l'invitation active la synchronisation et le partage.
 
@@ -82,6 +82,8 @@ Un fichier `recettes-data.json` par base, fusionné ligne par ligne comme dans `
 - **categories** : Apéro, Entrées, Plats, Accompagnements, Desserts, Petit-déjeuner, Sauces, Boissons, modifiables.
 
 Deux personnes qui modifient la même recette en même temps : la dernière modification l'emporte.
+
+**Corbeille** : une recette supprimée garde sa ligne, avec une date (`deletedAt`), ses notes et ses photos. Elle est visible dans Réglages pour toute la famille, qui peut la restaurer ou l'effacer. Après 30 jours, elle est effacée pour de bon, mais seulement juste après une synchronisation réussie : un appareil longtemps éteint ne doit pas effacer une recette restaurée entre-temps. Une version de l'app antérieure à 1.4.0 ignore la date et affiche encore la recette.
 
 ### Quantités
 
