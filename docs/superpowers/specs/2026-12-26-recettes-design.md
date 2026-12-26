@@ -1,0 +1,167 @@
+# Recettes : conception
+
+Date : 26 décembre 2026. Statut : validée le 26 décembre 2026.
+
+## Intention
+
+Un livre de recettes familial, au même endroit, consulté et suivi sur le téléphone pendant qu'on cuisine. Les recettes viennent de pages web, de photos (livres, magazines, fiches) et de textes. L'ajout d'une recette ne doit pas imposer de la ressaisir à la main.
+
+## Objectifs
+
+- Importer une recette complète avec l'aide d'une IA, avec contrôle des informations obligatoires.
+- Classer par catégorie, avec difficulté, coût et temps bien visibles.
+- Adapter les quantités au nombre de personnes, dans la liste **et** dans le texte des étapes.
+- Annoter la recette et chaque étape.
+- Ajouter des photos à la recette et à chaque étape.
+- Partager la base entre les membres de la famille.
+- Envoyer une recette vers l'app `manger`.
+- Navigation fluide et animée, style « Marché ».
+
+## Hors périmètre
+
+Planification de repas, liste de courses, autres langues que le français, appel direct d'une IA par l'app, import de vidéos, publication de recettes au public, serveur autre que le script Google décrit plus bas.
+
+## Ce qui ferait échouer le projet
+
+- Devoir corriger ou ressaisir une bonne partie de chaque recette importée.
+- Perdre une recette, une note ou une photo lors d'une synchronisation.
+- Des quantités fausses sans que rien ne le signale.
+- Une navigation saccadée sur téléphone.
+
+## Contraintes
+
+- Site statique sur GitHub Pages : `https://sparkling6331.github.io/Recettes/`. Aucun secret dans le code.
+- Le dépôt est privé. Sur un compte GitHub gratuit, Pages exige un dépôt public : à rendre public avant la première publication (le code, le script et ce document, pas les recettes).
+- Toutes les données (recettes, photos, notes) sont dans le Drive d'une seule personne, propriétaire de la base.
+- Les autres membres n'ont pas besoin de compte Google.
+- Utilisable sur téléphone d'abord, installable, consultable hors ligne.
+
+## Approches
+
+### Construction de l'app
+
+| Approche | Pour | Contre |
+|---|---|---|
+| **A. Base de `manger`** : React, TypeScript, Vite, PWA | Animations et écrans plus faciles à structurer ; reprise de la fusion de données | Ne reprend pas le code de `scores` |
+| B. Base de `scores` : JavaScript sans compilation | Sans étape de compilation | Fluidité à écrire à la main ; fichier principal qui grossit |
+
+**Choix : A.** Une troisième technologie a été écartée : elle ne réutiliserait rien.
+
+### Partage familial
+
+| Approche | Pour | Contre |
+|---|---|---|
+| Connexion Google et Drive, comme `scores` (`drive.file`) | Aucun serveur | Les photos d'un membre restent dans son Drive et doivent être accessibles par lien pour être vues |
+| **Script Google (Apps Script) sur le compte de la personne propriétaire** | Tout dans un seul Drive ; pas de compte Google pour la famille ; pas de photos publiques ; pas de projet Google Cloud | Mini-serveur à installer et mettre à jour ; protégé par un simple code ; sans doute plus lent |
+
+**Choix : le script Google.**
+
+## Référence visuelle
+
+`recettes-maquette.html`, dans ce dossier, style **Marché** uniquement : aplats de couleur par recette, typographies Gabarito et Figtree, grandes cartes, assiette ou photo qui se transforme d'un écran à l'autre, ressorts. C'est une maquette jetable : on reprend l'apparence et les gestes, pas le code. Les polices sont embarquées dans l'app pour le hors ligne.
+
+## Écrans
+
+1. **Accueil** : recherche (voir ci-dessous), filtres par catégorie, cartes avec temps total, difficulté, coût et photo de couverture (à défaut, une illustration générique). Bouton **Importer**.
+2. **Fiche** : photos, temps en action, difficulté, coût, barre préparation / cuisson / repos, nombre de personnes, ingrédients à cocher, étapes avec photos et notes, notes de recette, boutons **Cuisiner**, **Modifier**, **Copier pour Manger**.
+3. **Mode cuisine** : une étape par écran, balayage, quantités de l'étape, photos de l'étape, minuteur, note, écran maintenu allumé. Un minuteur lancé continue quand on change d'étape.
+4. **Import** : copier la demande, coller la réponse, corriger, enregistrer.
+5. **Éditeur** : tous les champs, pour la saisie à la main et les corrections.
+6. **Réglages** : invitation à la base partagée, état de la synchronisation, prénom, catégories.
+
+L'app fonctionne sans invitation (données sur l'appareil) ; l'invitation active la synchronisation et le partage.
+
+## Données
+
+Un fichier `recettes-data.json` par base, fusionné ligne par ligne comme dans `manger` : la modification la plus récente gagne, les suppressions sont mémorisées.
+
+- **recipes** : titre, catégorie, personnes de base, difficulté (Facile, Moyen, Difficile), coût (€, €€, €€€), minutes de préparation, de cuisson et de repos, source (lien ou texte), ingrédients, étapes, photos, photo de couverture.
+- **Ingrédient** : identifiant, nom (singulier et pluriel), quantité (vide pour « à volonté »), unité, indivisible ou non (œufs), poids en grammes, protéines, lipides, glucides, calories.
+- **Étape** : identifiant, texte avec emplacements (`{1}`), minutes, usages (ingrédient, part, libellé éventuel), photos.
+- **notes** : une ligne par note, avec recette, étape éventuelle, auteur et date. Deux personnes qui annotent en même temps ne s'écrasent pas.
+- **categories** : Apéro, Entrées, Plats, Accompagnements, Desserts, Petit-déjeuner, Sauces, Boissons, modifiables.
+
+Deux personnes qui modifient la même recette en même temps : la dernière modification l'emporte.
+
+### Quantités
+
+- Quantité affichée = quantité de base × personnes ÷ personnes de base × part, arrondie selon l'unité.
+- Pour un ingrédient réparti entre plusieurs étapes, le total affiché est la somme des quantités des étapes.
+- Les parts d'un ingrédient font au total 1.
+- Temps, températures et plat ne changent pas ; la fiche le signale dès que le nombre de personnes diffère.
+
+## Recherche
+
+- Porte sur le titre et les ingrédients : « tomate » trouve la ratatouille par ses « tomates mûres ».
+- Sans tenir compte des accents, des majuscules ni du pluriel.
+- Plusieurs mots : la recette doit tous les contenir (« tomate courgette »).
+- La carte indique les ingrédients trouvés. La recherche se combine avec le filtre de catégorie.
+
+## Import
+
+1. **Copier la demande** : l'app copie un texte qui décrit le format attendu, les catégories existantes et les règles.
+2. Dans Claude ou ChatGPT, on colle la demande et on ajoute le lien, la photo ou le texte.
+3. **Coller la réponse** : l'app lit un bloc JSON, même entouré de texte.
+
+Règles demandées à l'IA : toutes les quantités dans les emplacements et jamais en dur dans le texte ; macros et grammes estimés par ingrédient ; coût estimé ; en cas d'information introuvable, champ vide plutôt qu'inventé.
+
+Contrôles avant enregistrement :
+
+- **Bloquant** : titre, catégorie, personnes, au moins un ingrédient et une étape, emplacements cohérents, parts égales à 1.
+- **À compléter ou ignorer** : difficulté, coût, temps, macros, quantité écrite en dur dans une étape.
+
+Chaque manque se corrige dans l'écran, ou par **Copier la demande de correction** à renvoyer à l'IA. Une réponse illisible n'efface rien et dit quoi faire.
+
+Un site qui refuse la lecture par l'IA : on colle le texte de la page. La photo du site n'est pas récupérée automatiquement.
+
+## Partage et photos
+
+### Le script
+
+Un script Google, déployé en application web par la personne propriétaire (« exécuter en tant que moi », accès « tout le monde »). Il range tout dans un dossier **Recettes** de son Drive : `recettes-data.json` et un sous-dossier `photos`. Son code est dans le dépôt (`apps-script/`), lisible avant de l'autoriser.
+
+Il ne sait faire que : lire la base et son numéro de révision, l'enregistrer, ajouter une photo, lire une photo, mettre une photo à la corbeille. La fusion reste dans l'app : le script refuse un enregistrement si la révision a changé entre-temps (avec un verrou), et l'app relit, fusionne et recommence.
+
+### Accès
+
+- Chaque demande porte le **code familial**, long et tiré au hasard, gardé dans les propriétés du script et sur les appareils. Il n'est jamais dans le code publié ni dans une adresse.
+- Rejoindre la base : la personne propriétaire envoie une **invitation** (un texte qui contient l'adresse du script et le code) en privé ; on la colle dans Réglages. Un lien seul ne suffirait pas sur iPhone, où l'app installée et Safari n'ont pas le même stockage.
+- Retirer un accès : changer le code et renvoyer l'invitation aux autres.
+- **Conséquence à accepter** : toute personne qui a l'adresse et le code peut lire, modifier et supprimer la base. Le prénom d'un auteur n'est pas vérifié.
+- Le script s'exécute avec les droits de la personne propriétaire. Il demandera si possible la seule autorisation sur les fichiers qu'il crée (`drive.file`) ; à défaut, l'autorisation couvre tout le Drive et seul son code le limite au dossier Recettes.
+- Les fichiers supprimés vont à la corbeille du Drive, récupérables.
+
+### Photos
+
+Réduites sur l'appareil (1600 px maximum, JPEG), envoyées au script, puis gardées en cache sur chaque appareil pour l'affichage hors ligne. Une photo prise hors ligne est envoyée au retour du réseau. Aucune photo n'est accessible par lien.
+
+### Mise à jour du script
+
+Une modification du script doit être redéployée à la main par la personne propriétaire. L'app annonce la version qu'elle attend et le dit clairement si le script est trop ancien.
+
+**Premier essai, avant tout le reste** : depuis le site publié, sur iPhone avec l'app installée, lire et enregistrer la base et une photo via le script, avec l'autorisation restreinte. En cas d'échec, revenir sur cette section avant de continuer.
+
+## Envoi vers `manger`
+
+Un lien entre les deux apps n'est pas fiable : sur iPhone, une app installée et Safari n'ont pas le même stockage. On passe par le presse-papiers :
+
+1. Recettes : **Copier pour Manger** (nom, personnes, ingrédients avec grammes et macros pour les personnes de base).
+2. `manger`, écran Recettes : nouveau bouton **Coller une recette**, qui crée la recette et l'aliment associé.
+
+Un ingrédient sans macros ou sans poids est signalé avant la copie. Cette partie demande une petite modification de `manger`, avec nouvelle version.
+
+## À ta charge (guidé pas à pas)
+
+- Coller le script dans Apps Script, l'autoriser (Google affiche un avertissement « application non vérifiée ») et le déployer.
+- Rendre le dépôt public et activer Pages.
+- Envoyer l'invitation à la famille.
+
+## Vérifications attendues
+
+- Tests automatiques : quantités, fusion, lecture et contrôle de l'import, export `manger`, refus du script (code faux, révision dépassée).
+- Essai dans un navigateur au format téléphone des parcours : importer, cuisiner, annoter, ajouter une photo.
+- Essais sur les vrais téléphones : invitation, synchronisation entre deux appareils, photos, installation, hors ligne.
+
+## Choix laissés à la réalisation
+
+Bibliothèque d'animation ou transitions natives, découpage des composants, textes d'aide, format d'affichage des fractions, illustration générique.

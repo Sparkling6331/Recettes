@@ -1,0 +1,135 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { buildFixRequest, buildRequest, check, readReply } from '../src/importFormat.ts'
+import { scaled } from '../src/quantities.ts'
+
+const all = JSON.parse(readFileSync(new URL('./fixtures/recipes.json', import.meta.url)))
+const tarte = all.find(r => r.id === 'citron')
+const cats = [{ id: 'entrees', name: 'Entrées', order: 1 }, { id: 'desserts', name: 'Desserts', order: 2 }]
+
+/** La tarte telle qu'une IA la renverrait. */
+const reply = change => {
+  const r = {
+    format: 'recettes-1', titre: tarte.title, categorie: 'Desserts', personnes: 6, difficulte: 'Difficile', cout: '€€', preparation: 40, cuisson: 35, repos: 120, source: 'https://exemple.fr/tarte',
+    ingredients: tarte.ingredients.map((i, n) => ({ id: `i${n + 1}`, nom: i.name, pluriel: i.plural, quantite: i.qty, unite: i.unit, indivisible: i.whole, grammes: i.grams, calories: i.kcal, proteines: i.protein, lipides: i.fat, glucides: i.carbs })),
+    etapes: tarte.steps.map(s => ({ texte: s.text, minutes: s.minutes, usages: s.uses.map(u => ({ ingredient: u.ing.replace('citron-', ''), part: u.share, ...(u.label && { libelle: u.label, libelles: u.labelPlural }) })) })),
+  }
+  change?.(r)
+  return JSON.stringify(r)
+}
+const read = change => readReply(reply(change), cats).recipe
+const edit = change => { const r = read(); change(r); return r }
+const fields = (recipe, level) => check(recipe).filter(i => i.level === level).map(i => i.field)
+const blocks = r => fields(r, 'block'), warns = r => fields(r, 'warn')
+
+test('une réponse complète passe sans aucune remarque', () => {
+  const r = read()
+  assert.deepEqual(check(r), [])
+  assert.equal(r.category, 'desserts')
+  assert.deepEqual([r.difficulty, r.cost, r.prep, r.cook, r.rest, r.servings, r.source], ['Difficile', '€€', 40, 35, 120, 6, 'https://exemple.fr/tarte'])
+  assert.deepEqual(scaled(r, 6).uses[3], ['2 blancs', '100 g de sucre'])
+})
+
+test('chaque lecture donne de nouveaux identifiants', () => {
+  const a = read(), b = read()
+  assert.notEqual(a.id, b.id)
+  assert.equal(new Set([...a.ingredients, ...b.ingredients, ...a.steps, ...b.steps].map(x => x.id)).size, 18)
+})
+
+test('JSON seul, dans un bloc de code ou entouré de texte', () => {
+  const json = reply()
+  for (const t of [json, '```json\n' + json + '\n```', 'Voici {ta recette} :\n' + json + '\nBon appétit {:', `[${json}]`, `{"recette":${json}}`]) {
+    assert.equal(readReply(t, cats).recipe?.title, 'Tarte au citron meringuée', t.slice(0, 30))
+  }
+})
+
+test('accolades et guillemets dans le texte d’une étape', () =>
+  assert.equal(read(r => { r.etapes[0].texte = 'Fais un "puits" } puis {1}.' }).steps[0].text, 'Fais un "puits" } puis {1}.'))
+
+test('nombres approximatifs acceptés', () => {
+  const r = read(r => { r.personnes = '6'; r.ingredients[0].quantite = '0,5'; r.ingredients[1].quantite = '1 1/2'; r.etapes[1].usages[1].part = '1/2'; r.etapes[3].usages[1].part = '50 %' })
+  assert.equal(r.servings, 6)
+  assert.equal(r.ingredients[0].qty, .5)
+  assert.equal(r.ingredients[1].qty, 1.5)
+  assert.equal(r.steps[1].uses[1].share, .5)
+  assert.equal(r.steps[3].uses[1].share, .5)
+})
+
+test('unités écrites autrement', () => {
+  const units = { grammes: 'g', gr: 'g', 'cuillère à soupe': 'c. à s.', 'cuillères à café': 'c. à c.', 'c.à.s': 'c. à s.', CL: 'cl', litres: 'l', pincées: 'pincée', pièces: '', tranche: 'tranche' }
+  for (const [given, kept] of Object.entries(units)) assert.equal(read(r => { r.ingredients[0].unite = given }).ingredients[0].unit, kept, given)
+})
+
+test('trois parts de 0,33 sont ramenées à 1', () => {
+  const r = read(r => { r.etapes[0].usages.push({ ingredient: 'i3', part: .33 }); r.etapes[1].usages[1].part = .33; r.etapes[3].usages[1].part = .33 })
+  assert.deepEqual(blocks(r), [])
+  const sum = r.steps.flatMap(s => s.uses).filter(u => u.ing === r.ingredients[2].id).reduce((a, u) => a + u.share, 0)
+  assert.ok(Math.abs(sum - 1) < 1e-9)
+})
+
+test('part oubliée : tout l’ingrédient s’il ne sert qu’une fois', () =>
+  assert.equal(read(r => { delete r.etapes[0].usages[0].part }).steps[0].uses[0].share, 1))
+
+test('ce qui bloque', () => {
+  for (const [change, field] of [
+    [r => { r.title = ' ' }, 'title'], [r => { r.category = '' }, 'category'], [r => { r.servings = 0 }, 'servings'],
+    [r => { r.ingredients = [] }, 'ingredients'], [r => { r.steps = [] }, 'steps'],
+    [r => { r.ingredients[0].name = '' }, 'ingredients.0.name'], [r => { r.steps[2].text = '' }, 'steps.2.text'],
+    [r => { r.steps[1].text += ' {9}' }, 'steps.1.text'], [r => { r.steps[1].text += ' {0}' }, 'steps.1.text'],
+    [r => { r.steps[1].uses[1].share = .2 }, 'ingredients.2.share'], [r => { r.steps[0].uses[0].ing = 'inconnu' }, 'steps.0.uses'],
+  ]) assert.ok(blocks(edit(change)).includes(field), field)
+})
+
+test('à volonté : les parts ne comptent pas', () =>
+  assert.deepEqual(check(edit(r => { r.ingredients[2].qty = null; r.ingredients[2].grams = null; r.steps[1].uses[1].share = 0 })), []))
+
+test('ce qui avertit sans bloquer', () => {
+  const r = edit(r => { r.difficulty = r.cost = r.prep = r.cook = r.rest = null; r.ingredients[0].grams = null; r.ingredients[1].kcal = null; r.steps[1].uses.splice(3, 1); r.steps[1].text = 'Fouette {1}, {2} et {3}.' })
+  assert.deepEqual(blocks(r), [])
+  assert.deepEqual(warns(r).sort(), ['cook', 'cost', 'difficulty', 'ingredients.0.grams', 'ingredients.1.grams', 'ingredients.4.unused', 'prep', 'rest'])
+})
+
+test('valeurs absurdes : traitées comme manquantes', () => {
+  const r = read(r => { r.difficulte = 'Fastoche'; r.cout = '12 €'; r.preparation = -5; r.cuisson = 'longtemps'; r.ingredients[0].grammes = {} })
+  assert.deepEqual([r.difficulty, r.cost, r.prep, r.cook, r.ingredients[0].grams], [null, null, null, null, null])
+})
+
+test('réponse aux champs manquants ou mal typés : lue sans planter', () => {
+  for (const json of ['{"titre":"X"}', '{"titre":"X","ingredients":null,"etapes":"non"}', '{"titre":3,"ingredients":[null,"sel"],"etapes":[null,{"usages":[null]}]}']) {
+    assert.ok(blocks(readReply(json, cats).recipe).length > 0, json)
+  }
+})
+
+test('quantité écrite en dur', () => {
+  const withText = t => warns(edit(r => { r.steps[2].text = t })).includes('steps.2.text')
+  for (const t of ['Ajoute 100 g de sucre', 'Verse 2 c. à s. d’huile', 'Ajoute 2 cuillères à soupe', 'Verse 1,5 l d’eau', 'Casse 3 œufs', 'Ajoute 1 pincée de sel']) assert.ok(withText(t), t)
+  for (const t of ['Cuis 20 min à 180 °C', 'Étale sur 3 mm', 'Coupe en 8 parts', 'Laisse 2 h au frais', 'Coupe en 2 lanières', 'Ajoute {1} en 3 fois']) assert.ok(!withText(t), t)
+})
+
+test('réponse illisible : message utile', () => {
+  assert.match(readReply('Je ne peux pas ouvrir ce lien.', cats).error, /colle le texte de la page/)
+  assert.match(readReply('', cats).error, /colle le texte de la page/)
+  assert.match(readReply(reply().slice(0, 900), cats).error, /incomplète/)
+})
+
+test('catégorie retrouvée sans accent ni majuscule, sinon à choisir', () => {
+  assert.equal(read(r => { r.categorie = 'entrees' }).category, 'entrees')
+  assert.equal(read(r => { r.categorie = 'Dessert' }).category, 'desserts')
+  assert.equal(read(r => { r.categorie = 'Goûter' }).category, '')
+})
+
+test('la demande cite les catégories, et la correction cite les points et la réponse', () => {
+  const request = buildRequest(['Entrées', 'Goûter'])
+  assert.match(request, /une seule parmi Entrées, Goûter\./)
+  assert.ok(!request.includes('{CATEGORIES}'))
+  const fix = buildFixRequest([{ level: 'warn', field: 'cost', message: 'Coût manquant' }], '{"titre":"X"}')
+  assert.match(fix, /- Coût manquant/)
+  assert.ok(fix.includes('{"titre":"X"}'))
+})
+
+test('l’exemple donné dans la demande suit ses propres règles', () => {
+  const r = readReply(buildRequest(['Desserts']), cats).recipe
+  assert.deepEqual(blocks(r).sort(), ['category', 'title'], 'seuls les champs laissés vides bloquent')
+  assert.deepEqual(scaled(r, 4).uses, [['3 œufs'], ['2 blancs']])
+})
