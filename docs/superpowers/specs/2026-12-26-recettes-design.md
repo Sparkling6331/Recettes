@@ -1,6 +1,6 @@
 # Recettes : conception
 
-Date : 26 décembre 2026. Statut : en attente de validation.
+Date : 26 décembre 2026. Statut : validée le 26 décembre 2026.
 
 ## Intention
 
@@ -32,7 +32,7 @@ Planification de repas, liste de courses, autres langues que le français, appel
 
 - Site statique sur GitHub Pages : `https://sparkling6331.github.io/Recettes/`. Aucun secret dans le code.
 - Le dépôt est privé. Sur un compte GitHub gratuit, Pages exige un dépôt public : à rendre public avant la première publication (le code, le script et ce document, pas les recettes).
-- Toutes les données (recettes, photos, notes) sont dans le Drive d'une seule personne, la propriétaire de la base.
+- Toutes les données (recettes, photos, notes) sont dans le Drive d'une seule personne, propriétaire de la base.
 - Les autres membres n'ont pas besoin de compte Google.
 - Utilisable sur téléphone d'abord, installable, consultable hors ligne.
 
@@ -52,7 +52,7 @@ Planification de repas, liste de courses, autres langues que le français, appel
 | Approche | Pour | Contre |
 |---|---|---|
 | Connexion Google et Drive, comme `scores` (`drive.file`) | Aucun serveur | Les photos d'un membre restent dans son Drive et doivent être accessibles par lien pour être vues |
-| **Script Google (Apps Script) sur le compte de la propriétaire** | Tout dans un seul Drive ; pas de compte Google pour la famille ; pas de photos publiques ; pas de projet Google Cloud | Mini-serveur à installer et mettre à jour ; protégé par un simple code ; sans doute plus lent |
+| **Script Google (Apps Script) sur le compte de la personne propriétaire** | Tout dans un seul Drive ; pas de compte Google pour la famille ; pas de photos publiques ; pas de projet Google Cloud | Mini-serveur à installer et mettre à jour ; protégé par un simple code ; sans doute plus lent |
 
 **Choix : le script Google.**
 
@@ -118,17 +118,17 @@ Un site qui refuse la lecture par l'IA : on colle le texte de la page. La photo 
 
 ### Le script
 
-Un script Google, déployé en application web par la propriétaire (« exécuter en tant que moi », accès « tout le monde »). Il range tout dans un dossier **Recettes** de son Drive : `recettes-data.json` et un sous-dossier `photos`. Son code est dans le dépôt (`apps-script/`), lisible avant de l'autoriser.
+Un script Google, déployé en application web par la personne propriétaire (« exécuter en tant que moi », accès « tout le monde »). Il range tout dans un dossier **Recettes** de son Drive : `recettes-data.json` et un sous-dossier `photos`. Son code est dans le dépôt (`apps-script/`), lisible avant de l'autoriser.
 
 Il ne sait faire que : lire la base et son numéro de révision, l'enregistrer, ajouter une photo, lire une photo, mettre une photo à la corbeille. La fusion reste dans l'app : le script refuse un enregistrement si la révision a changé entre-temps (avec un verrou), et l'app relit, fusionne et recommence.
 
 ### Accès
 
 - Chaque demande porte le **code familial**, long et tiré au hasard, gardé dans les propriétés du script et sur les appareils. Il n'est jamais dans le code publié ni dans une adresse.
-- Rejoindre la base : la propriétaire envoie une **invitation** (un texte qui contient l'adresse du script et le code) en privé ; on la colle dans Réglages. Un lien seul ne suffirait pas sur iPhone, où l'app installée et Safari n'ont pas le même stockage.
+- Rejoindre la base : la personne propriétaire envoie une **invitation** (un texte qui contient l'adresse du script et le code) en privé ; on la colle dans Réglages. Un lien seul ne suffirait pas sur iPhone, où l'app installée et Safari n'ont pas le même stockage.
 - Retirer un accès : changer le code et renvoyer l'invitation aux autres.
 - **Conséquence à accepter** : toute personne qui a l'adresse et le code peut lire, modifier et supprimer la base. Le prénom d'un auteur n'est pas vérifié.
-- Le script s'exécute avec les droits de la propriétaire. Il demandera si possible la seule autorisation sur les fichiers qu'il crée (`drive.file`) ; à défaut, l'autorisation couvre tout le Drive et seul son code le limite au dossier Recettes.
+- Le script s'exécute avec les droits de la personne propriétaire. Il demandera si possible la seule autorisation sur les fichiers qu'il crée (`drive.file`) ; à défaut, l'autorisation couvre tout le Drive et seul son code le limite au dossier Recettes.
 - Les fichiers supprimés vont à la corbeille du Drive, récupérables.
 
 ### Photos
@@ -137,7 +137,7 @@ Réduites sur l'appareil (1600 px maximum, JPEG), envoyées au script, puis gard
 
 ### Mise à jour du script
 
-Une modification du script doit être redéployée à la main par la propriétaire. L'app annonce la version qu'elle attend et le dit clairement si le script est trop ancien.
+Une modification du script doit être redéployée à la main par la personne propriétaire. L'app annonce la version qu'elle attend et le dit clairement si le script est trop ancien.
 
 **Premier essai, avant tout le reste** : depuis le site publié, sur iPhone avec l'app installée, lire et enregistrer la base et une photo via le script, avec l'autorisation restreinte. En cas d'échec, revenir sur cette section avant de continuer.
 
