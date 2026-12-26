@@ -117,7 +117,7 @@ function Sheet({ recipe }: { recipe: Recipe }) {
 
       {recipe.source && <p className="soft source">Source : {/^https?:\/\//i.test(recipe.source) ? <a href={recipe.source} target="_blank" rel="noreferrer">{recipe.source}</a> : recipe.source}</p>}
       <button className="link danger" onClick={remove}>Supprimer la recette</button>
-      <Link className="fab" to={`/cuisine/${recipe.id}?p=${servings}&e=1`} viewTransition>Cuisiner</Link>
+      {recipe.steps.length > 0 && <Link className="fab" to={`/cuisine/${recipe.id}?p=${servings}&e=1`} state={{ sheet: true }} viewTransition>Cuisiner</Link>}
     </div>
   )
 }

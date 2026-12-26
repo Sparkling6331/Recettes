@@ -1,9 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { createHashRouter, Outlet, RouterProvider, ScrollRestoration } from 'react-router-dom'
 import DialogHost from './components/Dialog.tsx'
+import TimerBar from './components/TimerBar.tsx'
 import Toast from './components/Toast.tsx'
 import UpdateBar from './components/UpdateBar.tsx'
 import { LibraryContext, readLibrary } from './library.ts'
+import CookPage from './pages/Cook.tsx'
 import Home from './pages/Home.tsx'
 import RecipePage from './pages/Recipe.tsx'
 import Settings from './pages/Settings.tsx'
@@ -13,7 +15,7 @@ function Layout() {
   if (!library) return null
   return (
     <LibraryContext value={library}>
-      <UpdateBar /><main><Outlet /></main><Toast /><DialogHost /><ScrollRestoration />
+      <UpdateBar /><TimerBar /><main><Outlet /></main><Toast /><DialogHost /><ScrollRestoration />
     </LibraryContext>
   )
 }
@@ -31,6 +33,7 @@ function Broken() {
 const router = createHashRouter([
   { element: <Layout />, errorElement: <Broken />, children: [
     { path: '/r/:id', element: <RecipePage /> },
+    { path: '/cuisine/:id', element: <CookPage /> },
     { path: '/reglages', element: <Settings /> },
     { path: '*', element: <Home /> },
   ] },
