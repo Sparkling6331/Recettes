@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { createHashRouter, Outlet, RouterProvider, ScrollRestoration } from 'react-router-dom'
 import DialogHost from './components/Dialog.tsx'
+import { PlateLight } from './components/Plate.tsx'
 import TimerBar from './components/TimerBar.tsx'
 import Toast from './components/Toast.tsx'
 import UpdateBar from './components/UpdateBar.tsx'
@@ -17,7 +18,7 @@ function Layout() {
   if (!library) return null
   return (
     <LibraryContext value={library}>
-      <UpdateBar /><TimerBar /><main><Outlet /></main><Toast /><DialogHost /><ScrollRestoration />
+      <PlateLight /><UpdateBar /><TimerBar /><main><Outlet /></main><Toast /><DialogHost /><ScrollRestoration />
     </LibraryContext>
   )
 }
