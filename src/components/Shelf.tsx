@@ -3,7 +3,7 @@ import { useLibrary } from '../library.ts'
 import { duration } from '../quantities.ts'
 import { eye, lean, turn, walk } from '../relief.ts'
 import type { Found } from '../search.ts'
-import { tint } from '../tint.ts'
+import { tintStyle } from '../tint.ts'
 import type { Recipe } from '../types.ts'
 import Plate from './Plate.tsx'
 
@@ -99,10 +99,9 @@ export function Rail({ items, onOpen, name, fashion }: Props & { name: string; f
 }
 
 function Card({ item: { recipe, hits }, near, cover = false, onClick }: { item: Found; near: boolean; cover?: boolean; onClick: (card: HTMLElement) => void }) {
-  const { bg, ink } = tint(recipe.id)
   const { categories } = useLibrary()
   return (
-    <button className="block" data-near={near} style={{ '--c': bg, color: ink } as React.CSSProperties} onClick={e => onClick(e.currentTarget)}>
+    <button className="block tinted" data-near={near} style={tintStyle(recipe.id)} onClick={e => onClick(e.currentTarget)}>
       {near && <><i className="floor" /><i className="edge" /><i className="edge left" /><i className="edge right" /></>}
       <i className="top" />
       {cover && <span className="masthead">{categories.find(c => c.id === recipe.category)?.name}</span>}

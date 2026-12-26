@@ -10,7 +10,7 @@ import { toast } from '../messages.ts'
 import { groupNotes } from '../notes.ts'
 import { MAX_SERVINGS, scaled } from '../quantities.ts'
 import { clock } from '../timers.ts'
-import { tint } from '../tint.ts'
+import { tintStyle } from '../tint.ts'
 import type { Recipe } from '../types.ts'
 import { allowSound, timers, useTimers } from '../useTimers.ts'
 import { useWakeLock } from '../useWakeLock.ts'
@@ -43,10 +43,9 @@ function Cook({ recipe }: { recipe: Recipe }) {
   }
   // Revient sur la fiche d'où l'on vient, sans l'empiler une seconde fois.
   const leave = () => (state?.sheet ? navigate(-1) : navigate(`/r/${recipe.id}`, { replace: true, viewTransition: true }))
-  const { bg, ink } = tint(recipe.id)
 
   return (
-    <div className="screen cook" style={{ '--c': bg, '--ci': ink } as React.CSSProperties} {...handlers}>
+    <div className="screen cook tinted" style={tintStyle(recipe.id)} {...handlers}>
       <header className="bar"><button className="ghost" onClick={leave}>Quitter</button><h1>Étape {index + 1} sur {recipe.steps.length}</h1></header>
       <div className="progress" aria-hidden="true">{recipe.steps.map((s, i) => <i key={s.id} className={i <= index ? 'on' : ''} />)}</div>
       <div className="step" key={step.id} ref={ref} style={{ '--dx': side > 0 ? '70px' : '-70px' } as React.CSSProperties}>

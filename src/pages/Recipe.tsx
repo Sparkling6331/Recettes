@@ -12,7 +12,7 @@ import { toManger } from '../mangerExport.ts'
 import { ask, confirm, toast } from '../messages.ts'
 import { groupNotes } from '../notes.ts'
 import { duration, MAX_SERVINGS, scaled } from '../quantities.ts'
-import { tint } from '../tint.ts'
+import { tintStyle } from '../tint.ts'
 import type { Recipe } from '../types.ts'
 
 const TIMES = [['prep', 'Préparation', '#d33a24'], ['cook', 'Cuisson', '#f59a23'], ['rest', 'Repos', '#8d9bc4']] as const
@@ -43,7 +43,6 @@ function Sheet({ recipe }: { recipe: Recipe }) {
 
   const known = TIMES.filter(([key]) => recipe[key])
   const total = TIMES.reduce((sum, [key]) => sum + (recipe[key] ?? 0), 0)
-  const { bg, ink } = tint(recipe.id)
 
   async function remove() {
     if (!await confirm('Supprimer cette recette ?', `Elle quittera le livre de toute la famille. Tu pourras la restaurer pendant ${KEPT_DAYS} jours, dans Réglages.`, 'Supprimer')) return
@@ -73,7 +72,7 @@ function Sheet({ recipe }: { recipe: Recipe }) {
 
   return (
     <div className="screen sheet">
-      <header className="hero" style={{ background: bg, color: ink }}>
+      <header className="hero tinted" style={tintStyle(recipe.id)}>
         <div className="bar"><Back /><Link className="ghost" to={`/modifier/${recipe.id}`} viewTransition>Modifier</Link></div>
         <Plate recipe={recipe} />
         <h1>{recipe.title}</h1>

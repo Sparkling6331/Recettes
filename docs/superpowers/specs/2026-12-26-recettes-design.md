@@ -72,7 +72,8 @@ Planification de repas, liste de courses, autres langues que le français, appel
 - L'assiette est en volume : photo de couverture, sinon un plat dessiné choisi d'après le titre (`src/dishes.ts`).
 - Fiche, cuisine, import et saisie restent à plat : on y lit et on y écrit.
 - Seules les cartes proches de l'écran portent une assiette. « Réduire les animations » remet tout à plat.
-- Safari : pas de fonction `perspective()` dans une carte (affichage faux), la propriété CSS seulement ; la fermeture ne dépend jamais de la fin d'une animation.
+- **Thème (1.6.0)** : Automatique (suit l'appareil), Clair ou Sombre, dans Réglages, propre à chaque appareil et valable pour les trois affichages. En sombre, les cartes gardent leur couleur ; la fiche et la cuisine prennent un fond sombre teinté. `e2e/theme.test.cjs` vérifie le contraste des textes, écran par écran.
+- Safari : jamais la fonction `perspective()` (affichage faux), la propriété CSS seulement ; la fermeture ne dépend jamais de la fin d'une animation.
 
 ## Écrans
 
@@ -81,7 +82,7 @@ Planification de repas, liste de courses, autres langues que le français, appel
 3. **Mode cuisine** : une étape par écran, balayage, quantités de l'étape, photos de l'étape, minuteur, note, écran maintenu allumé. Un minuteur lancé continue quand on change d'étape.
 4. **Import** : copier la demande, coller la réponse, corriger, enregistrer.
 5. **Éditeur** : tous les champs, pour la saisie à la main et les corrections.
-6. **Réglages** : invitation à la base partagée, état de la synchronisation, prénom, affichage des recettes, catégories, corbeille.
+6. **Réglages** : invitation à la base partagée, état de la synchronisation, prénom, affichage des recettes, thème, catégories, corbeille.
 
 L'app fonctionne sans invitation (données sur l'appareil) ; l'invitation active la synchronisation et le partage.
 

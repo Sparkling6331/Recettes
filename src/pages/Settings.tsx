@@ -2,7 +2,7 @@ import { useState } from 'react'
 import Back from '../components/Back.tsx'
 import Bin from '../components/Bin.tsx'
 import Categories from '../components/Categories.tsx'
-import { getLook, getName, setLook, setName, type Look } from '../device.ts'
+import { getLook, getName, getTheme, setLook, setName, setTheme, type Look, type Theme } from '../device.ts'
 import { useLibrary } from '../library.ts'
 import { ask, confirm, toast } from '../messages.ts'
 import type { JoinMode, SyncState } from '../sync/engine.ts'
@@ -17,10 +17,13 @@ const CHOICES: [Look, string, string][] = [
   ['fashion', 'Fashion', 'Des couvertures de magazine sur un podium. Toute l’app change de style.'],
 ]
 
+const THEMES: [Theme, string][] = [['auto', 'Automatique'], ['light', 'Clair'], ['dark', 'Sombre']]
+
 export default function Settings() {
   const [name, keepName] = useState(getName)
   const [link, keep] = useState<Link | null>(getLink)
   const [look, keepLook] = useState(getLook)
+  const [theme, keepTheme] = useState(getTheme)
   const sync = useSync()
   return (
     <div className="screen">
@@ -31,8 +34,8 @@ export default function Settings() {
         <label htmlFor="name">Affiché à côté de tes notes</label>
         <input id="name" value={name} onChange={e => { keepName(e.target.value); setName(e.target.value) }} autoComplete="given-name" />
       </section>
-      <fieldset className="card looks">
-        <legend><h2>Affichage des recettes</h2></legend>
+      <section className="card looks" role="radiogroup" aria-labelledby="look">
+        <h2 id="look">Affichage des recettes</h2>
         {CHOICES.map(([value, title, text]) => (
           <label key={value} data-look={value}>
             <input type="radio" name="look" checked={look === value} onChange={() => { keepLook(value); setLook(value) }} />
@@ -41,7 +44,16 @@ export default function Settings() {
           </label>
         ))}
         <p className="soft">Ce choix ne change que cet appareil.</p>
-      </fieldset>
+      </section>
+      <section className="card themes" role="radiogroup" aria-labelledby="theme">
+        <h2 id="theme">Thème</h2>
+        <div>
+          {THEMES.map(([value, title]) => (
+            <label key={value}><input type="radio" name="theme" checked={theme === value} onChange={() => { keepTheme(value); setTheme(value) }} />{title}</label>
+          ))}
+        </div>
+        <p className="soft">Automatique suit le réglage de ton appareil.</p>
+      </section>
       {link && <Shared link={link} sync={sync} onLeave={() => keep(null)} />}
       {(!link || sync.status === 'refused') && <Join onJoin={() => keep(getLink())} />}
       <Categories />

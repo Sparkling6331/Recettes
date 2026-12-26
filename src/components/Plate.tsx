@@ -23,8 +23,8 @@ export default function Plate({ recipe }: { recipe: Recipe }) {
 export function PlateLight() {
   return (
     <svg className="plate-light" aria-hidden="true"><defs>
-      <linearGradient id="china" x2="1" y2="1"><stop stopColor="#fff" /><stop offset="1" stopColor="#d5dacd" /></linearGradient>
-      <linearGradient id="well" x2="1" y2="1"><stop stopColor="#cfd5c7" /><stop offset="1" stopColor="#fff" /></linearGradient>
+      <linearGradient id="china" x2="1" y2="1"><stop className="china-light" /><stop offset="1" className="china-shade" /></linearGradient>
+      <linearGradient id="well" x2="1" y2="1"><stop className="china-shade" /><stop offset="1" className="china-light" /></linearGradient>
       <radialGradient id="light" cx=".35" cy=".3" r=".8"><stop stopColor="#fff" stopOpacity=".5" /><stop offset=".5" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopOpacity=".28" /></radialGradient>
     </defs></svg>
   )

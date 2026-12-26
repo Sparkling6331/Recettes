@@ -10,6 +10,12 @@
     <meta name="robots" content="noindex" />
     <link rel="apple-touch-icon" href="/Recettes/icons/icon-180.png" />
     <link rel="icon" type="image/svg+xml" href="/Recettes/icons/icon.svg" />
+    <script>
+      try {
+        const theme = JSON.parse(localStorage.getItem('recettes.theme'))
+        if (theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark')
+      } catch { /* Le thème clair convient. */ }
+    </script>
     <title>Recettes</title>
   </head>
   <body>

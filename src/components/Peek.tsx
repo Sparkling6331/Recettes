@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { getView, setView } from '../device.ts'
 import { MAX_SERVINGS, scaled } from '../quantities.ts'
 import { over } from '../relief.ts'
-import { tint } from '../tint.ts'
+import { tintStyle } from '../tint.ts'
 import type { Recipe } from '../types.ts'
 import Plate from './Plate.tsx'
 import { Meta } from './Shelf.tsx'
@@ -16,7 +16,6 @@ export default function Peek({ recipe, from, onClose }: { recipe: Recipe; from: 
   const start = useRef(''), timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const [servings, setServings] = useState(() => getView(recipe.id).servings ?? recipe.servings)
   const { ingredients } = useMemo(() => scaled(recipe, servings), [recipe, servings])
-  const { bg, ink } = tint(recipe.id)
 
   useLayoutEffect(() => {
     const el = flip.current!
@@ -44,7 +43,7 @@ export default function Peek({ recipe, from, onClose }: { recipe: Recipe; from: 
 
   return (
     <dialog ref={dialog} className="peek" aria-labelledby="peek" onCancel={e => { e.preventDefault(); close() }} onClick={e => { if (e.target === dialog.current) close() }}>
-      <div className="flip" ref={flip} style={{ '--c': bg, '--ci': ink } as React.CSSProperties}>
+      <div className="flip tinted" ref={flip} style={tintStyle(recipe.id)}>
         <div className="front" aria-hidden="true"><Plate recipe={recipe} /><strong>{recipe.title}</strong><Meta recipe={recipe} /></div>
         <div className="back">
           <h2 id="peek">{recipe.title}</h2>
