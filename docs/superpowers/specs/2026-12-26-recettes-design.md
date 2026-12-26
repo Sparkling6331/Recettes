@@ -19,7 +19,7 @@ Un livre de recettes familial, au même endroit, consulté et suivi sur le tél�
 
 ## Hors périmètre
 
-Planification de repas, liste de courses, autres langues que le français, appel direct d'une IA par l'app, import de vidéos, publication de recettes au public, serveur.
+Planification de repas, liste de courses, autres langues que le français, appel direct d'une IA par l'app, import de vidéos, publication de recettes au public, serveur autre que le script Google décrit plus bas.
 
 ## Ce qui ferait échouer le projet
 
@@ -31,19 +31,30 @@ Planification de repas, liste de courses, autres langues que le français, appel
 ## Contraintes
 
 - Site statique sur GitHub Pages : `https://sparkling6331.github.io/Recettes/`. Aucun secret dans le code.
-- Le dépôt est privé. Sur un compte GitHub gratuit, Pages exige un dépôt public : à rendre public avant la première publication (le code et ce document, pas les recettes).
-- Données dans le Google Drive de la famille, autorisation `drive.file` comme `scores` et `manger`.
-- Avec `drive.file`, un membre ne voit que les fichiers qu'il a créés ou choisis lui-même dans le sélecteur Google. Choisir un dossier ne donne pas accès à son contenu.
+- Le dépôt est privé. Sur un compte GitHub gratuit, Pages exige un dépôt public : à rendre public avant la première publication (le code, le script et ce document, pas les recettes).
+- Toutes les données (recettes, photos, notes) sont dans le Drive d'une seule personne, la propriétaire de la base.
+- Les autres membres n'ont pas besoin de compte Google.
 - Utilisable sur téléphone d'abord, installable, consultable hors ligne.
 
 ## Approches
 
+### Construction de l'app
+
 | Approche | Pour | Contre |
 |---|---|---|
-| **A. Base de `manger`** : React, TypeScript, Vite, PWA | Animations et écrans plus faciles à structurer ; reprise de la fusion de données | Partage familial à adapter depuis `scores` |
-| B. Base de `scores` : JavaScript sans compilation | Partage familial déjà en place | Fluidité à écrire à la main ; fichier principal qui grossit |
+| **A. Base de `manger`** : React, TypeScript, Vite, PWA | Animations et écrans plus faciles à structurer ; reprise de la fusion de données | Ne reprend pas le code de `scores` |
+| B. Base de `scores` : JavaScript sans compilation | Sans étape de compilation | Fluidité à écrire à la main ; fichier principal qui grossit |
 
 **Choix : A.** Une troisième technologie a été écartée : elle ne réutiliserait rien.
+
+### Partage familial
+
+| Approche | Pour | Contre |
+|---|---|---|
+| Connexion Google et Drive, comme `scores` (`drive.file`) | Aucun serveur | Les photos d'un membre restent dans son Drive et doivent être accessibles par lien pour être vues |
+| **Script Google (Apps Script) sur le compte de la propriétaire** | Tout dans un seul Drive ; pas de compte Google pour la famille ; pas de photos publiques ; pas de projet Google Cloud | Mini-serveur à installer et mettre à jour ; protégé par un simple code ; sans doute plus lent |
+
+**Choix : le script Google.**
 
 ## Référence visuelle
 
@@ -56,9 +67,9 @@ Planification de repas, liste de courses, autres langues que le français, appel
 3. **Mode cuisine** : une étape par écran, balayage, quantités de l'étape, photos de l'étape, minuteur, note, écran maintenu allumé. Un minuteur lancé continue quand on change d'étape.
 4. **Import** : copier la demande, coller la réponse, corriger, enregistrer.
 5. **Éditeur** : tous les champs, pour la saisie à la main et les corrections.
-6. **Réglages** : connexion Google, base partagée, prénom, catégories.
+6. **Réglages** : invitation à la base partagée, état de la synchronisation, prénom, catégories.
 
-L'app fonctionne sans connexion Google (données sur l'appareil) ; la connexion active la synchronisation et le partage.
+L'app fonctionne sans invitation (données sur l'appareil) ; l'invitation active la synchronisation et le partage.
 
 ## Données
 
@@ -105,13 +116,30 @@ Un site qui refuse la lecture par l'IA : on colle le texte de la page. La photo 
 
 ## Partage et photos
 
-- La personne qui crée la base la partage depuis Drive en « Éditeur ». Chaque membre l'ouvre une fois avec le sélecteur Google, comme dans `scores`.
-- Photos réduites sur l'appareil (1600 px maximum, JPEG), puis enregistrées dans le Drive de la personne qui les ajoute, en accès **« toute personne disposant du lien »**. La base garde leur identifiant.
-- Elles s'affichent avec la clé API, puis restent en cache pour le hors ligne. Une photo prise hors ligne est envoyée au retour du réseau.
-- **Conséquence à accepter** : quiconque obtient le lien d'une photo peut la voir. Le lien est impossible à deviner et ne figure que dans la base familiale.
-- Supprimer une photo ou une recette met ses fichiers à la corbeille quand c'est possible (seul leur auteur le peut).
+### Le script
 
-**Premier essai, avant tout le reste** : avec deux comptes Google, vérifier qu'une photo ajoutée par l'un s'affiche chez l'autre. En cas d'échec, revenir sur cette section avant de continuer.
+Un script Google, déployé en application web par la propriétaire (« exécuter en tant que moi », accès « tout le monde »). Il range tout dans un dossier **Recettes** de son Drive : `recettes-data.json` et un sous-dossier `photos`. Son code est dans le dépôt (`apps-script/`), lisible avant de l'autoriser.
+
+Il ne sait faire que : lire la base et son numéro de révision, l'enregistrer, ajouter une photo, lire une photo, mettre une photo à la corbeille. La fusion reste dans l'app : le script refuse un enregistrement si la révision a changé entre-temps (avec un verrou), et l'app relit, fusionne et recommence.
+
+### Accès
+
+- Chaque demande porte le **code familial**, long et tiré au hasard, gardé dans les propriétés du script et sur les appareils. Il n'est jamais dans le code publié ni dans une adresse.
+- Rejoindre la base : la propriétaire envoie une **invitation** (un texte qui contient l'adresse du script et le code) en privé ; on la colle dans Réglages. Un lien seul ne suffirait pas sur iPhone, où l'app installée et Safari n'ont pas le même stockage.
+- Retirer un accès : changer le code et renvoyer l'invitation aux autres.
+- **Conséquence à accepter** : toute personne qui a l'adresse et le code peut lire, modifier et supprimer la base. Le prénom d'un auteur n'est pas vérifié.
+- Le script s'exécute avec les droits de la propriétaire. Il demandera si possible la seule autorisation sur les fichiers qu'il crée (`drive.file`) ; à défaut, l'autorisation couvre tout le Drive et seul son code le limite au dossier Recettes.
+- Les fichiers supprimés vont à la corbeille du Drive, récupérables.
+
+### Photos
+
+Réduites sur l'appareil (1600 px maximum, JPEG), envoyées au script, puis gardées en cache sur chaque appareil pour l'affichage hors ligne. Une photo prise hors ligne est envoyée au retour du réseau. Aucune photo n'est accessible par lien.
+
+### Mise à jour du script
+
+Une modification du script doit être redéployée à la main par la propriétaire. L'app annonce la version qu'elle attend et le dit clairement si le script est trop ancien.
+
+**Premier essai, avant tout le reste** : depuis le site publié, sur iPhone avec l'app installée, lire et enregistrer la base et une photo via le script, avec l'autorisation restreinte. En cas d'échec, revenir sur cette section avant de continuer.
 
 ## Envoi vers `manger`
 
@@ -124,24 +152,15 @@ Un ingrédient sans macros ou sans poids est signalé avant la copie. Cette part
 
 ## À ta charge (guidé pas à pas)
 
-- Créer le projet Google « Recettes » : identifiant OAuth, clé API limitée à l'adresse du site, sélecteur et API Drive activés.
-- Publier l'écran de consentement, ou ajouter les membres comme testeurs.
+- Coller le script dans Apps Script, l'autoriser (Google affiche un avertissement « application non vérifiée ») et le déployer.
 - Rendre le dépôt public et activer Pages.
-- Fournir un second compte Google pour l'essai de partage.
-
-## Choix faits sans te consulter, à vérifier
-
-- Une note est modifiable et supprimable par son auteur ; tout le monde la voit.
-- Une seule base ouverte à la fois, comme dans `scores`.
-- Un titre déjà présent, à l'import ici ou au collage dans `manger`, déclenche une question : remplacer ou garder les deux.
-- Pas de favoris ni de mots-clés libres : les catégories suffisent au départ.
-- Une nouvelle version en ligne est signalée dans l'app, comme dans `manger`.
+- Envoyer l'invitation à la famille.
 
 ## Vérifications attendues
 
-- Tests automatiques : quantités, fusion, lecture et contrôle de l'import, export `manger`.
+- Tests automatiques : quantités, fusion, lecture et contrôle de l'import, export `manger`, refus du script (code faux, révision dépassée).
 - Essai dans un navigateur au format téléphone des parcours : importer, cuisiner, annoter, ajouter une photo.
-- Essais sur les vrais téléphones : connexion Google, sélecteur, partage, installation, hors ligne.
+- Essais sur les vrais téléphones : invitation, synchronisation entre deux appareils, photos, installation, hors ligne.
 
 ## Choix laissés à la réalisation
 
