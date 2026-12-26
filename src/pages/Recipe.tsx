@@ -5,7 +5,7 @@ import Notes from '../components/Notes.tsx'
 import PhotoStrip from '../components/PhotoStrip.tsx'
 import Plate from '../components/Plate.tsx'
 import StepText from '../components/StepText.tsx'
-import { deleteRecipe } from '../db.ts'
+import { KEPT_DAYS, trashRecipe } from '../db.ts'
 import { getView, setView, type View } from '../device.ts'
 import { editRecipe, useLibrary } from '../library.ts'
 import { toManger } from '../mangerExport.ts'
@@ -47,9 +47,10 @@ function Sheet({ recipe }: { recipe: Recipe }) {
   const { bg, ink } = tint(recipe.id)
 
   async function remove() {
-    if (!await confirm('Supprimer cette recette ?', 'Elle disparaîtra pour toute la famille, avec ses photos et ses notes.', 'Supprimer')) return
-    await deleteRecipe(recipe.id)
+    if (!await confirm('Supprimer cette recette ?', `Elle quittera le livre de toute la famille. Tu pourras la restaurer pendant ${KEPT_DAYS} jours, dans Réglages.`, 'Supprimer')) return
+    await trashRecipe(recipe.id)
     navigate('/', { replace: true, viewTransition: true })
+    toast('Recette mise à la corbeille')
   }
 
   async function copyForManger() {

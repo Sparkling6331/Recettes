@@ -28,6 +28,8 @@ export interface Step { id: string; text: string; minutes: number | null; uses: 
 export interface Recipe {
   id: string
   updatedAt?: number
+  /** Date de mise à la corbeille. Absente : la recette est dans le livre. */
+  deletedAt?: number
   title: string
   /** Identifiant d'une catégorie, ou '' . */
   category: string

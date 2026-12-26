@@ -51,6 +51,8 @@ export async function saveEdit(base: Recipe | null, mine: Recipe, prefer: 'mine'
     if (now) {
       const { recipe, conflicts } = mergeEdit(base, mine, now, prefer ?? undefined)
       if (conflicts.length && !prefer) return { recipe: null, conflicts }
+      // Mise à la corbeille pendant la saisie : l'enregistrer la remet dans le livre.
+      delete recipe.deletedAt
       await store.recipes.put(recipe)
       return { recipe, conflicts }
     }

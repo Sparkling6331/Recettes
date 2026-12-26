@@ -13,7 +13,7 @@ import RecipePage from './pages/Recipe.tsx'
 import Settings from './pages/Settings.tsx'
 
 function Layout() {
-  const library = useLiveQuery(readLibrary)
+  const library = useLiveQuery(() => readLibrary())
   if (!library) return null
   return (
     <LibraryContext value={library}>

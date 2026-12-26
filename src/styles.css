@@ -225,6 +225,8 @@ details.card > summary { font-weight: 600; min-height: 28px; overflow-wrap: anyw
 .categories { list-style: none; }
 .categories li { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
 .categories span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.bin li { gap: 6px; padding: 8px 0; }
+.bin small { display: block; color: var(--soft); font-size: 14px; }
 .icon { flex: none; width: 40px; height: 48px; font-size: 18px; }
 .icon:disabled { opacity: .3; }
 
