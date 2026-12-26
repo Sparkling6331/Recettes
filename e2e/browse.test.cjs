@@ -73,10 +73,11 @@ test('chercher, ouvrir, adapter, cocher, noter, photographier, et tout retrouver
   await page.getByText('Des dés <b>réguliers</b> !').waitFor()
 
   const file = await picture(page)
-  await page.locator('.sheet > .shots input').setInputFiles(file)
+  await page.locator('.column > .shots input').setInputFiles(file)
   await page.locator('.hero .plate img').waitFor()
   await page.locator('.steps li').nth(1).locator('.shots input').setInputFiles(file)
   await page.locator('.steps li').nth(1).locator('.thumb img').waitFor()
+  assert.equal(await page.locator('.hero .plate img').evaluate(el => getComputedStyle(el).overflow), 'hidden', 'la photo reste dans l’assiette')
   assert.deepEqual(await storedPhotos(page), [[1600, 800, 1], [1600, 800, 1]])
 
   await page.reload()
@@ -120,7 +121,7 @@ test('deux téléphones : recette et photo arrivent, passent par la corbeille, p
   const link = p => p.page.evaluate(l => localStorage.setItem('recettes.link', JSON.stringify(l)), SCRIPT)
   await app.open(a.page); await link(a)
   await app.open(a.page, { recipes: [recipes[1]], route: '/r/citron' })
-  await a.page.locator('.sheet > .shots input').setInputFiles(await picture(a.page))
+  await a.page.locator('.column > .shots input').setInputFiles(await picture(a.page))
   await a.page.locator('.hero .plate img').waitFor()
   await a.page.waitForTimeout(2000)
   assert.equal(a.store.adds, 1)

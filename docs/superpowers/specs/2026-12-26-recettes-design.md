@@ -70,18 +70,19 @@ Planification de repas, liste de courses, autres langues que le français, appel
 
 - Toucher une carte la retourne : ingrédients, nombre de personnes, **Voir la recette**, **Cuisiner**.
 - L'assiette est en volume : photo de couverture, sinon un plat dessiné choisi d'après le titre (`src/dishes.ts`).
-- Fiche, cuisine, import et saisie restent à plat : on y lit et on y écrit.
+- Fiche (1.6.0) : grande assiette qui bascule au défilement, ingrédients en touches à enfoncer, deux colonnes à partir de 900 px. Cuisine (1.6.0) : étape sur une fiche posée sur les suivantes, assiette qui se remplit au fil des étapes. Les textes restent à plat, comme l'import et la saisie.
 - Seules les cartes proches de l'écran portent une assiette. « Réduire les animations » remet tout à plat.
-- Safari : pas de fonction `perspective()` dans une carte (affichage faux), la propriété CSS seulement ; la fermeture ne dépend jamais de la fin d'une animation.
+- **Thème (1.6.0)** : Automatique (suit l'appareil), Clair ou Sombre, dans Réglages, propre à chaque appareil et valable pour les trois affichages. En sombre, les cartes gardent leur couleur ; la fiche et la cuisine prennent un fond sombre teinté. `e2e/theme.test.cjs` vérifie le contraste des textes, écran par écran.
+- Safari : jamais la fonction `perspective()` (affichage faux), la propriété CSS seulement ; pas d'`overflow: clip` avec des coins arrondis autour du relief (il disparaît) ; la fermeture ne dépend jamais de la fin d'une animation.
 
 ## Écrans
 
 1. **Accueil** : recherche (voir ci-dessous), filtres par catégorie, cartes avec temps total, difficulté, coût et photo de couverture (à défaut, un plat dessiné). Bouton **Importer**.
 2. **Fiche** : photos, temps en action, difficulté, coût, barre préparation / cuisson / repos, nombre de personnes, ingrédients à cocher, étapes avec photos et notes, notes de recette, boutons **Cuisiner**, **Modifier**, **Copier pour Manger**.
-3. **Mode cuisine** : une étape par écran, balayage, quantités de l'étape, photos de l'étape, minuteur, note, écran maintenu allumé. Un minuteur lancé continue quand on change d'étape.
+3. **Mode cuisine** : une étape par écran en grands caractères, balayage, ingrédients de l'étape à cocher, photos de l'étape, minuteur, note, aperçu de l'étape suivante, écran maintenu allumé. Un minuteur lancé continue quand on change d'étape.
 4. **Import** : copier la demande, coller la réponse, corriger, enregistrer.
 5. **Éditeur** : tous les champs, pour la saisie à la main et les corrections.
-6. **Réglages** : invitation à la base partagée, état de la synchronisation, prénom, affichage des recettes, catégories, corbeille.
+6. **Réglages** : invitation à la base partagée, état de la synchronisation, prénom, affichage des recettes, thème, catégories, corbeille.
 
 L'app fonctionne sans invitation (données sur l'appareil) ; l'invitation active la synchronisation et le partage.
 

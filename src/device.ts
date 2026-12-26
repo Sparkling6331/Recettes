@@ -23,13 +23,33 @@ export function getLook(): Look {
 }
 export function setLook(look: Look) {
   write(LOOK, look)
-  wearLook()
+  dress()
 }
-/** Pose le style sur toute la page, y compris la barre d'état du téléphone. */
-export function wearLook() {
-  const fashion = getLook() === 'fashion'
-  document.documentElement.classList.toggle('fashion', fashion)
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', fashion ? '#ffffff' : '#fffdf6')
+
+/** `auto` suit le réglage du téléphone. `index.html` relit cette clé avant le premier affichage, pour éviter un éclair blanc. */
+export const THEMES = ['auto', 'light', 'dark'] as const
+export type Theme = typeof THEMES[number]
+const THEME = 'recettes.theme'
+export function getTheme(): Theme {
+  const saved = read<Theme>(THEME, 'auto')
+  return THEMES.includes(saved) ? saved : 'auto'
+}
+export function setTheme(theme: Theme) {
+  write(THEME, theme)
+  dress()
+}
+
+const night = () => matchMedia('(prefers-color-scheme: dark)')
+/** Pose le style et le thème sur toute la page, y compris la barre d'état du téléphone. */
+export function dress() {
+  const page = document.documentElement, theme = getTheme()
+  page.classList.toggle('fashion', getLook() === 'fashion')
+  page.classList.toggle('dark', theme === 'dark' || (theme === 'auto' && night().matches))
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(page).getPropertyValue('--bg').trim())
+}
+export function startTheme() {
+  dress()
+  night().addEventListener('change', dress)
 }
 
 type Entry = [string, View]

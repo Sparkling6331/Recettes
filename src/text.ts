@@ -4,4 +4,4 @@ export const normalize = (text: string): string =>
 
 /** Empêche une ligne de se couper entre un nombre et son unité, ou avant « : », « ? », « ! ». */
 export const unbroken = (text: string): string =>
-  text.replace(/(\d|½|¼|¾) (?=\S)/g, '$1\u00a0').replace(/« /g, '«\u00a0').replace(/ (?=[»:;!?])/g, '\u00a0')
+  text.replace(/(\d|½|¼|¾) (?=\S)/g, '$1\u00a0').replace(/c\. à ([cs])\./g, 'c.\u00a0à\u00a0$1.').replace(/« /g, '«\u00a0').replace(/ (?=[»:;!?])/g, '\u00a0')

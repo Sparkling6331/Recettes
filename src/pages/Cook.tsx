@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Back from '../components/Back.tsx'
 import Notes from '../components/Notes.tsx'
+import Plate from '../components/Plate.tsx'
 import PhotoStrip from '../components/PhotoStrip.tsx'
 import StepText from '../components/StepText.tsx'
 import { getView } from '../device.ts'
@@ -10,7 +11,7 @@ import { toast } from '../messages.ts'
 import { groupNotes } from '../notes.ts'
 import { MAX_SERVINGS, scaled } from '../quantities.ts'
 import { clock } from '../timers.ts'
-import { tint } from '../tint.ts'
+import { tintStyle } from '../tint.ts'
 import type { Recipe } from '../types.ts'
 import { allowSound, timers, useTimers } from '../useTimers.ts'
 import { useWakeLock } from '../useWakeLock.ts'
@@ -31,6 +32,8 @@ function Cook({ recipe }: { recipe: Recipe }) {
   const step = recipe.steps[index], last = index === recipe.steps.length - 1
   const amounts = useMemo(() => scaled(recipe, servings), [recipe, servings])
   const [side, setSide] = useState(1)
+  const [used, setUsed] = useState<string[]>([])
+  const steps = recipe.steps.length
   const { ref, handlers } = useSwipe(go)
   useWakeLock()
 
@@ -43,21 +46,33 @@ function Cook({ recipe }: { recipe: Recipe }) {
   }
   // Revient sur la fiche d'où l'on vient, sans l'empiler une seconde fois.
   const leave = () => (state?.sheet ? navigate(-1) : navigate(`/r/${recipe.id}`, { replace: true, viewTransition: true }))
-  const { bg, ink } = tint(recipe.id)
 
   return (
-    <div className="screen cook" style={{ '--c': bg, '--ci': ink } as React.CSSProperties} {...handlers}>
-      <header className="bar"><button className="ghost" onClick={leave}>Quitter</button><h1>Étape {index + 1} sur {recipe.steps.length}</h1></header>
+    <div className="screen cook tinted" style={tintStyle(recipe.id)} {...handlers}>
+      <header className="cook-head">
+        <button className="round" onClick={leave} aria-label="Quitter">✕</button>
+        <h1>Étape <b>{index + 1}</b> sur {steps}</h1>
+        {/* L'assiette se remplit au fil des étapes. */}
+        <div className="filling" style={{ '--done': (index + 1) / steps } as React.CSSProperties}><Plate recipe={recipe} /></div>
+      </header>
       <div className="progress" aria-hidden="true">{recipe.steps.map((s, i) => <i key={s.id} className={i <= index ? 'on' : ''} />)}</div>
-      <div className="step" key={step.id} ref={ref} style={{ '--dx': side > 0 ? '70px' : '-70px' } as React.CSSProperties}>
-        <p className="big" aria-live="polite"><StepText segments={amounts.steps[index]} /></p>
-        {amounts.uses[index].length > 0 && <ul className="uses">{amounts.uses[index].map((u, i) => <li key={i}>{u}</li>)}</ul>}
+      <div className="deck" data-left={Math.min(2, steps - 1 - index)}><div className="step" key={step.id} ref={ref} style={{ '--dx': side > 0 ? 1 : -1 } as React.CSSProperties}>
+        <p className={step.text.length > 170 ? 'big long' : 'big'} aria-live="polite"><StepText segments={amounts.steps[index]} /></p>
+        {amounts.uses[index].length > 0 && (
+          <ul className="uses" aria-label="Ingrédients de l’étape">
+            {amounts.uses[index].map((u, i) => {
+              const key = `${step.id}:${i}`, on = used.includes(key)
+              return <li key={i}><button aria-pressed={on} onClick={() => setUsed(on ? used.filter(k => k !== key) : [...used, key])}><i aria-hidden="true" /><span>{u}</span></button></li>
+            })}
+          </ul>
+        )}
         {step.minutes ? <StepTimer id={`${recipe.id}:${step.id}`} minutes={step.minutes} label={`${recipe.title}, étape ${index + 1}`} /> : null}
         <PhotoStrip ids={step.photos} />
         <Notes recipeId={recipe.id} stepId={step.id} notes={groupNotes(recipe, notes).byStep[step.id]} />
-      </div>
+      </div></div>
       <nav className="cook-nav">
-        <button disabled={index === 0} onClick={() => go(-1)}>Précédent</button>
+        {!last && <p className="next"><b>Ensuite</b> <StepText segments={amounts.steps[index + 1]} /></p>}
+        <button className="round" disabled={index === 0} onClick={() => go(-1)} aria-label="Précédent">←</button>
         <button className="go" onClick={() => { if (last) { leave(); toast('Bon appétit !') } else go(1) }}>{last ? 'Terminer' : 'Suivant'}</button>
       </nav>
     </div>
@@ -74,6 +89,7 @@ function StepTimer({ id, minutes, label }: { id: string; minutes: number; label:
   return (
     <div className="timer-area">
       <button className="timer" data-state={timer?.state} style={{ '--p': `${100 - remaining / total * 100}%` } as React.CSSProperties} aria-label={`${action}, ${clock(remaining)}`} onClick={run}>
+        <i><svg viewBox="0 0 24 24" aria-hidden="true"><path d={timer?.state === 'running' ? 'M7 5h4v14H7zM13 5h4v14h-4z' : timer?.state === 'done' ? 'm5 12.500 4.500 4.500L19 7.500l-2-2-7.500 7.500-2.500-2.500z' : 'M8 5v14l11-7z'} /></svg></i>
         <span><b>{clock(remaining)}</b><small>{hint}</small></span>
       </button>
       {timer?.state === 'running' && <p className="soft">Laisse l’app ouverte : le minuteur ne sonne pas si le téléphone est verrouillé.</p>}

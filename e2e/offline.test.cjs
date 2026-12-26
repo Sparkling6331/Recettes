@@ -14,7 +14,7 @@ test('hors ligne : rouvrir l’app, voir la photo, cuisiner, noter ; tout part a
   await page.evaluate(l => { localStorage.setItem('recettes.link', JSON.stringify(l)); localStorage.setItem('recettes.name', '"Camille"') }, SCRIPT)
   await app.open(page, { recipes: [recipes[1]], route: '/r/citron' })
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => null))
-  await page.locator('.sheet > .shots input').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: red })
+  await page.locator('.column > .shots input').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: red })
   await page.locator('.hero .plate img').waitFor()
 
   await context.setOffline(true)
