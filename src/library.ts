@@ -21,3 +21,14 @@ export async function readLibrary(base = db): Promise<Library> {
 
 export const editRecipe = (id: string, change: (recipe: Recipe) => void) =>
   db.recipes.where('id').equals(id).modify(recipe => { change(recipe) })
+
+export const setFavorite = (id: string, on: boolean) => editRecipe(id, r => {
+  if (on) r.favorite = true
+  else delete r.favorite
+  r.favoriteAt = Math.max(Date.now(), (r.favoriteAt ?? 0) + 1)
+})
+
+export const markCooked = (id: string) => editRecipe(id, r => {
+  r.cookedCount = (r.cookedCount ?? 0) + 1
+  r.lastCookedAt = Date.now()
+})

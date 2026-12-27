@@ -82,28 +82,18 @@ async function inTurn<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-const MAX_URLS = 80
+/** Une photo, à son tour. */
+export const takePhoto = (id: string, base?: RecettesDb) => inTurn(() => loadPhoto(id, base))
+
 const urls = new Map<string, Promise<string | null>>()
 
-/** Une adresse affichable, mise en cache avec éviction LRU. Un échec n'est pas retenu : la photo peut arriver plus tard. */
+/** Une adresse affichable, la même pour toute la session : la retirer casserait les images déjà connues des écrans. Un échec n'est pas retenu : la photo peut arriver plus tard. */
 export function photoUrl(id: string): Promise<string | null> {
   let url = urls.get(id)
-  if (url) {
-    // Rafraîchit la position LRU.
-    urls.delete(id)
+  if (!url) {
+    url = takePhoto(id).then(data => data && URL.createObjectURL(new Blob([data], { type: 'image/jpeg' })))
     urls.set(id, url)
-    return url
-  }
-  url = inTurn(() => loadPhoto(id)).then(data => data && URL.createObjectURL(new Blob([data], { type: 'image/jpeg' })))
-  urls.set(id, url)
-  url.then(found => { if (!found) urls.delete(id) }, () => urls.delete(id))
-  if (urls.size > MAX_URLS) {
-    const oldest = urls.keys().next().value
-    if (oldest !== undefined) {
-      const evicted = urls.get(oldest)
-      urls.delete(oldest)
-      evicted?.then(u => { if (u) URL.revokeObjectURL(u) }).catch(() => {})
-    }
+    url.then(found => { if (!found) urls.delete(id) }, () => urls.delete(id))
   }
   return url
 }

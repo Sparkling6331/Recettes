@@ -88,3 +88,26 @@ test('formate une recette proprement en texte brut avec quantités adaptées', (
   assert.match(text, /- 400 g chocolat noir/)
   assert.match(text, /1\. Fais fondre 400 g de chocolat noir au bain-marie\. \(5 min\)/)
 })
+
+test('saisie libre : l’unité est un mot entier, jamais le début du nom', () => {
+  const read = text => { const { qty, unit, name } = parseManualItem(text); return [qty, unit, name] }
+  assert.deepEqual(read('1 litre de lait'), [1, 'l', 'lait'])
+  assert.deepEqual(read('2 laitues'), [2, '', 'laitues'])
+  assert.deepEqual(read('3 gousses d’ail'), [3, '', 'gousses d’ail'])
+  assert.deepEqual(read('1 gâteau'), [1, '', 'gâteau'])
+  assert.deepEqual(read('1 clémentine'), [1, '', 'clémentine'])
+  assert.deepEqual(read('200g farine'), [200, 'g', 'farine'])
+  assert.deepEqual(read('2 c. à s. d’huile'), [2, 'c. à s.', 'huile'])
+  assert.deepEqual(read('1/2 pastèque'), [0.5, '', 'pastèque'])
+})
+
+test('un article coché est acheté : un nouvel ajout ne redemande que le nouveau besoin', () => {
+  const bought = mergeShoppingItems([], [{ name: 'farine', qty: 200, unit: 'g', source: 'Crêpes' }]).map(i => ({ ...i, checked: true }))
+  const [flour] = mergeShoppingItems(bought, [{ name: 'farine', qty: 100, unit: 'g', source: 'Tarte' }, { name: 'farine', qty: 50, unit: 'g', source: 'Flan' }])
+  assert.deepEqual([flour.qty, flour.checked, flour.sources], [150, false, ['Tarte', 'Flan']])
+})
+
+test('rayons : mots en s, et noms composés', () => {
+  for (const name of ['petits pois', 'radis', 'poireaux']) assert.equal(guessAisle(name), 'Fruits & légumes', name)
+  for (const name of ['pois chiches', 'lait de coco', 'chocolat au lait', 'sauce tomate']) assert.equal(guessAisle(name), 'Épicerie & boulangerie', name)
+})

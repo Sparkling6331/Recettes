@@ -6,7 +6,7 @@ import Plate from '../components/Plate.tsx'
 import PhotoStrip from '../components/PhotoStrip.tsx'
 import StepText from '../components/StepText.tsx'
 import { getView } from '../device.ts'
-import { editRecipe, useLibrary } from '../library.ts'
+import { markCooked, useLibrary } from '../library.ts'
 import { toast } from '../messages.ts'
 import { groupNotes } from '../notes.ts'
 import { MAX_SERVINGS, scaled } from '../quantities.ts'
@@ -86,7 +86,7 @@ function Cook({ recipe }: { recipe: Recipe }) {
         <p className={step.text.length > 170 ? 'big long' : 'big'} aria-live="polite"><StepText segments={amounts.steps[index]} /></p>
         {step.minutes ? <StepTimer id={`${recipe.id}:${step.id}`} minutes={step.minutes} label={`${recipe.title}, étape ${index + 1}`} /> : null}
         {amounts.uses[index].length > 0 && (
-          <ul className={amounts.uses[index].length > 2 ? 'uses compact' : 'uses'} aria-label="Ingrédients de l’étape">
+          <ul className="uses" aria-label="Ingrédients de l’étape">
             {amounts.uses[index].map((u, i) => {
               const key = `${step.id}:${i}`, on = used.includes(key)
               return <li key={i}><button aria-pressed={on} onClick={() => setUsed(on ? used.filter(k => k !== key) : [...used, key])}><i aria-hidden="true" /><span>{u}</span></button></li>
@@ -101,7 +101,7 @@ function Cook({ recipe }: { recipe: Recipe }) {
         <button className="round" disabled={index === 0} onClick={() => go(-1)} aria-label="Précédent">←</button>
         <button className="go" onClick={() => {
           if (last) {
-            void editRecipe(recipe.id, r => { r.cookedCount = (r.cookedCount ?? 0) + 1; r.lastCookedAt = Date.now() })
+            void markCooked(recipe.id)
             leave()
             toast('Bon appétit !')
           } else go(1)

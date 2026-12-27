@@ -31,6 +31,8 @@ export interface ShoppingItem {
 const STORAGE_KEY = 'shopping'
 
 const AISLE_PATTERNS: [Aisle, RegExp][] = [
+  // Les noms composés d'abord : le lait de coco n'est pas en crémerie.
+  ['Épicerie & boulangerie', /\b(pois chiches?|(lait|creme|noix) de coco|chocolat|sauce|concentre|coulis|bouillon|beurre de cacahuetes?|creme de marrons?|fleur d.oranger)\b/],
   ['Fruits & légumes', /\b(aubergine|courgette|poivron|tomate|oignon|echalote|ail|citron|orange|pomme|poire|fraise|framboise|cerise|banane|potimarron|courge|carotte|poireau|epinard|salade|laitue|roquette|concombre|avocat|brocoli|chou|haricot|petit pois|pois|champignon|patate|pomme de terre|radis|celeri|fenouil|betterave|navet|asperge|artichaut|basilic|persil|coriandre|menthe|ciboulette|thym|romarin|laurier|gingembre|mangue|peche|abricot|prune|raisin|melon|pasteque|kiwi|myrtille|cresson)\b/],
   ['Crémerie & œufs', /\b(beurre|creme|lait|oeuf|fromage|emmental|comte|gruyere|parmesan|mozzarella|burrata|chevre|roquefort|camembert|brie|feta|ricotta|mascarpone|yaourt|yahourt|faisselle|fromage blanc|margarine)\b/],
   ['Boucherie & poisson', /\b(poulet|dinde|canard|boeuf|veau|porc|agneau|lardon|jambon|bacon|saucisse|chorizo|merguez|viande|steak|escalope|magret|saumon|thon|cabillaud|colin|truite|bar|dorade|sardine|maquereau|crevette|gambas|moule|saint-jacques|calamar|poisson|crabe|homard|hareng)\b/],
@@ -39,8 +41,9 @@ const AISLE_PATTERNS: [Aisle, RegExp][] = [
 ]
 
 export function guessAisle(name: string): Aisle {
-  const plain = normalize(name).replace(/s\b/g, '')
-  return AISLE_PATTERNS.find(([, re]) => re.test(plain))?.[0] ?? 'Autres'
+  // Au singulier aussi, mais « radis » et « pois » gardent leur s.
+  const plain = normalize(name), single = plain.replace(/s\b|(?<=[aeo]u)x\b/g, '')
+  return AISLE_PATTERNS.find(([, re]) => re.test(plain) || re.test(single))?.[0] ?? 'Autres'
 }
 
 /** Ramène les unités de masse en grammes et de volume en millilitres pour les additionner. */
@@ -106,9 +109,10 @@ export function mergeShoppingItems(existing: ShoppingItem[], incoming: IncomingI
     const key = `${singularKey(name)}::${norm.group}`
     const found = byKey.get(key)
     if (found) {
-      if (found.qty !== null && norm.qty !== null) found.qty = Math.round((found.qty + norm.qty) * 1000) / 1000
+      // Coché : déjà acheté. Seul le nouveau besoin compte.
+      if (found.checked) { found.qty = norm.qty; found.sources = [] }
+      else if (found.qty !== null && norm.qty !== null) found.qty = Math.round((found.qty + norm.qty) * 1000) / 1000
       if (raw.source && !found.sources.includes(raw.source)) found.sources.push(raw.source)
-      // Un article déjà coché redevient à acheter si on ajoute une nouvelle recette qui en demande.
       found.checked = false
     } else {
       const created: ShoppingItem = {
@@ -133,7 +137,8 @@ export function mergeShoppingItems(existing: ShoppingItem[], incoming: IncomingI
 export function parseManualItem(line: string): IncomingIngredient | null {
   const trimmed = line.trim()
   if (!trimmed) return null
-  const match = trimmed.match(/^(\d+(?:[.,]\d+)?|\d+\s*\/\s*\d+|[½⅓⅔¼¾])\s*(g|gr|grammes?|kg|kilos?|ml|cl|dl|l|litres?|c\.?\s*à\s*[sc]\.?|pincées?|sachets?|tranches?|boîtes?|boites?|bouteilles?|bottes?)?\s*(?:d['’]|de\s+)?(.+)$/i)
+  // L'unité est un mot entier : sinon « 2 laitues » se lit « 2 l d'aitues ».
+  const match = trimmed.match(/^(\d+\s*\/\s*\d+|\d+(?:[.,]\d+)?|[½⅓⅔¼¾])\s*(?:(g|gr|grammes?|kg|kilos?|ml|cl|dl|l|litres?|c\.?\s*à\s*[sc]\.?|pincées?|sachets?|tranches?|boîtes?|boites?|bouteilles?|bottes?)(?!\p{L}))?\s*(?:d['’]|de\s+)?(.+)$/iu)
   if (match) {
     const qty = asNumber(match[1])
     const unit = match[2] ? asUnit(match[2]) : ''

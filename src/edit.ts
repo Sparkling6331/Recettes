@@ -61,6 +61,7 @@ export function replaceRecipe(old: Recipe, next: Recipe): Recipe {
     ...next,
     id: old.id,
     ...(old.favorite && { favorite: true }),
+    ...(old.favoriteAt && { favoriteAt: old.favoriteAt }),
     ...(old.cookedCount && { cookedCount: old.cookedCount }),
     ...(old.lastCookedAt && { lastCookedAt: old.lastCookedAt }),
     ...(!next.tags?.length && old.tags?.length && { tags: old.tags }),

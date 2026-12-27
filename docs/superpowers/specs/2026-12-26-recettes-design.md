@@ -15,11 +15,12 @@ Un livre de recettes familial, au même endroit, consulté et suivi sur le tél�
 - Ajouter des photos à la recette et à chaque étape.
 - Partager la base entre les membres de la famille.
 - Envoyer une recette vers l'app `manger`.
+- Tenir une liste de courses à partir des recettes (ajouté en 1.8.0).
 - Navigation fluide et animée, style « Marché ». Sur Safari, un simple fondu : une transition native inachevée y bloque tous les boutons.
 
 ## Hors périmètre
 
-Planification de repas, liste de courses, autres langues que le français, appel direct d'une IA par l'app, import de vidéos, publication de recettes au public, serveur autre que le script Google décrit plus bas.
+Planification de repas, autres langues que le français, appel direct d'une IA par l'app, import de vidéos, publication de recettes au public, serveur autre que le script Google décrit plus bas.
 
 ## Ce qui ferait échouer le projet
 
@@ -79,11 +80,12 @@ Planification de repas, liste de courses, autres langues que le français, appel
 ## Écrans
 
 1. **Accueil** : recherche (voir ci-dessous), filtres par catégorie, cartes avec temps total, difficulté, coût et photo de couverture (à défaut, un plat dessiné). Bouton **Importer**.
-2. **Fiche** : photos, temps en action, difficulté, coût, barre préparation / cuisson / repos, nombre de personnes, ingrédients à cocher, étapes avec photos et notes, notes de recette, boutons **Cuisiner**, **Modifier**, **Copier pour Manger**.
+2. **Fiche** : photos, temps en action, difficulté, coût, barre préparation / cuisson / repos, nombre de personnes, ingrédients à cocher, étapes avec photos et notes, notes de recette, boutons **Cuisiner**, **Modifier**, **+ Courses**, **Partager**, **Imprimer**, **Copier pour Manger**. Cœur de favori, commun à la famille.
 3. **Mode cuisine** : une étape par écran en grands caractères, balayage, ingrédients de l'étape à cocher, photos de l'étape, minuteur, note, aperçu de l'étape suivante, écran maintenu allumé. Un minuteur lancé continue quand on change d'étape.
 4. **Import** : copier la demande, coller la réponse, corriger, enregistrer.
 5. **Éditeur** : tous les champs, pour la saisie à la main et les corrections.
-6. **Réglages** : invitation à la base partagée, état de la synchronisation, prénom, affichage des recettes, thème, catégories, corbeille.
+6. **Réglages** : invitation à la base partagée, état de la synchronisation, prénom, affichage des recettes, thème, catégories, sauvegarde, corbeille.
+7. **Courses** : liste propre à l'appareil, par rayon. Les quantités d'un même ingrédient s'additionnent ; un article coché est acheté, donc un nouvel ajout repart de zéro.
 
 L'app fonctionne sans invitation (données sur l'appareil) ; l'invitation active la synchronisation et le partage.
 
@@ -97,7 +99,9 @@ Un fichier `recettes-data.json` par base, fusionné ligne par ligne comme dans `
 - **notes** : une ligne par note, avec recette, étape éventuelle, auteur et date. Deux personnes qui annotent en même temps ne s'écrasent pas.
 - **categories** : Apéro, Entrées, Plats, Accompagnements, Desserts, Petit-déjeuner, Sauces, Boissons, modifiables.
 
-Deux personnes qui modifient la même recette en même temps : la dernière modification l'emporte.
+Deux personnes qui modifient la même recette en même temps : la dernière modification l'emporte. Le cœur et le compteur « cuisinée » ont leur propre date (`MARKS` dans `src/sync/merge.ts`) : un simple appui n'écrase jamais une correction, et ne fait pas remonter la recette dans le tri « Récentes ».
+
+La sauvegarde (Réglages) contient toutes les photos citées ; celles qui ne sont pas sur l'appareil viennent du Drive, et l'app dit combien manquent.
 
 **Corbeille** : une recette supprimée garde sa ligne, avec une date (`deletedAt`), ses notes et ses photos. Elle est visible dans Réglages pour toute la famille, qui peut la restaurer ou l'effacer. Après 30 jours, elle est effacée pour de bon, mais seulement juste après une synchronisation réussie : un appareil longtemps éteint ne doit pas effacer une recette restaurée entre-temps. Une version de l'app antérieure à 1.4.0 ignore la date et affiche encore la recette.
 

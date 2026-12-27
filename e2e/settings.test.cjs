@@ -79,7 +79,7 @@ test('code changé : l’accueil et les réglages le disent, une nouvelle invita
 test('catégories : ajouter, renommer, déplacer, refuser de supprimer', async () => {
   const p = await app.phone(), { page } = p
   await app.open(page, { recipes, route: '/reglages' })
-  await page.getByText('Catégories').click()
+  await page.getByRole('heading', { name: 'Catégories' }).click()
   await page.getByRole('button', { name: '+ Catégorie' }).click()
   await page.getByLabel('Nom', { exact: true }).fill('Goûter')
   await page.getByRole('button', { name: 'Enregistrer' }).click()

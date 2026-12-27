@@ -1,5 +1,5 @@
 import Dexie, { type Table, type Transaction } from 'dexie'
-import { SYNC_TABLES, type SyncRow } from './sync/merge.ts'
+import { canonical, MARKS, SYNC_TABLES, type SyncRow } from './sync/merge.ts'
 import type { Category, Note, Recipe } from './types.ts'
 
 /** Les transactions qui appliquent les données reçues : elles ne comptent pas comme des modifications d'ici. */
@@ -44,6 +44,9 @@ export class RecettesDb extends Dexie {
       })
       table.hook('updating', (mods, _key, row, tx) => {
         changed(tx)
+        const keys = Object.keys(mods), was = row as unknown as Record<string, unknown>, now = mods as Record<string, unknown>
+        // Dexie signale toutes les listes, même inchangées : seul leur contenu compte.
+        if (name === 'recipes' && keys.some(k => MARKS.has(k)) && keys.every(k => MARKS.has(k) || canonical(now[k]) === canonical(was[k]))) return
         // Toujours plus récent que la version remplacée, même si l'horloge d'un appareil avance.
         return { updatedAt: Math.max(Date.now(), (row.updatedAt ?? 0) + 1, (mods as Partial<SyncRow>).updatedAt ?? 0) }
       })

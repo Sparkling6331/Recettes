@@ -57,3 +57,17 @@ test('un fichier illisible, étranger ou plus récent est refusé', () => {
 
 test('la base vide créée par le test de connexion est lisible', () =>
   assert.deepEqual(parseSnapshot('{"app":"recettes","version":1,"tables":{},"deleted":{}}'), snap()))
+
+const book = (...recipes) => ({ ...snap(), tables: { ...snap().tables, recipes } })
+const both = (a, b) => [mergeSnapshots(a, b), mergeSnapshots(b, a)].map(s => s.tables.recipes[0])
+
+test('un cœur ou une cuisson, même plus récents, n’écrasent pas la correction d’un autre', () => {
+  const old = { id: 'r', title: 'Tate', updatedAt: 100 }
+  for (const r of both(book({ ...old, title: 'Tarte', updatedAt: 200 }), book({ ...old, favorite: true, favoriteAt: 300, cookedCount: 1, lastCookedAt: 310 }))) {
+    assert.deepEqual(r, { id: 'r', title: 'Tarte', updatedAt: 200, favorite: true, favoriteAt: 300, cookedCount: 1, lastCookedAt: 310 })
+  }
+})
+
+test('un cœur retiré plus tard reste retiré', () => {
+  for (const r of both(book({ id: 'r', updatedAt: 100, favorite: true, favoriteAt: 5 }), book({ id: 'r', updatedAt: 100, favoriteAt: 9 }))) assert.equal(r.favorite, undefined)
+})

@@ -46,6 +46,8 @@ export interface Recipe {
   /** La première est la couverture. */
   photos: string[]
   favorite?: boolean
+  /** Date du dernier appui sur le cœur. Comme `lastCookedAt`, elle se fusionne à part : voir `MARKS`. */
+  favoriteAt?: number
   /** Étiquettes libres (ex. Végétarien, Rapide, Hiver). */
   tags?: string[]
   cookedCount?: number
