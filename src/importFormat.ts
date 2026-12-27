@@ -149,6 +149,9 @@ export function readReply(text: string, categories: Category[]): { recipe: Recip
   for (const { id } of ingredients) settleShares(steps.flatMap(s => s.uses).filter(u => u.ing === id))
   for (const use of steps.flatMap(s => s.uses)) if (Number.isNaN(use.share)) use.share = 0
 
+  const rawTags = asList(raw.tags ?? raw.etiquettes).map(asText).filter(Boolean)
+  const tags = [...new Map(rawTags.map(t => [normalize(t), t])).values()]
+
   return { unread, recipe: {
     id: crypto.randomUUID(),
     title: asText(raw.titre),
@@ -157,6 +160,7 @@ export function readReply(text: string, categories: Category[]): { recipe: Recip
     difficulty: oneOf(raw.difficulte, DIFFICULTIES), cost: oneOf(raw.cout, COSTS),
     prep: asNumber(raw.preparation), cook: asNumber(raw.cuisson), rest: asNumber(raw.repos),
     source: asText(raw.source), ingredients, steps, photos: [],
+    ...(tags.length > 0 && { tags }),
   } }
 }
 
@@ -166,6 +170,7 @@ export function writeReply(recipe: Recipe, categories: Category[]): string {
   return JSON.stringify({
     format: 'recettes-1', titre: recipe.title, categorie: categories.find(c => c.id === recipe.category)?.name ?? '', personnes: recipe.servings || null,
     difficulte: recipe.difficulty, cout: recipe.cost, preparation: recipe.prep, cuisson: recipe.cook, repos: recipe.rest, source: recipe.source,
+    ...(recipe.tags?.length && { tags: recipe.tags }),
     ingredients: recipe.ingredients.map(i => ({
       id: ids.get(i.id), nom: i.name, pluriel: i.plural, quantite: i.qty, unite: i.unit, indivisible: i.whole,
       grammes: i.grams, calories: i.kcal, proteines: i.protein, lipides: i.fat, glucides: i.carbs,

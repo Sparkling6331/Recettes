@@ -4,7 +4,7 @@ import type { Recipe, Step } from './types.ts'
 
 /** Ce qui se compare et se garde d'un bloc. Les quantités du texte dépendent des ingrédients et des personnes : ils vont ensemble. */
 const GROUPS: [string, (keyof Recipe)[]][] = [
-  ['titre', ['title']], ['catégorie', ['category']], ['difficulté', ['difficulty']], ['coût', ['cost']],
+  ['titre', ['title']], ['catégorie', ['category']], ['étiquettes', ['tags']], ['difficulté', ['difficulty']], ['coût', ['cost']],
   ['préparation', ['prep']], ['cuisson', ['cook']], ['repos', ['rest']], ['source', ['source']],
   ['ingrédients et étapes', ['servings', 'ingredients', 'steps']],
 ]

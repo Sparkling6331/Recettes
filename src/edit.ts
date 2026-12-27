@@ -57,7 +57,15 @@ export function moved<T>(list: T[], index: number, by: number): T[] {
 
 /** `next` prend la place de `old`. Les photos des anciennes étapes rejoignent celles de la recette, pour n'en perdre aucune. */
 export function replaceRecipe(old: Recipe, next: Recipe): Recipe {
-  return { ...next, id: old.id, photos: [...new Set([...old.photos, ...next.photos, ...old.steps.flatMap(s => s.photos)])] }
+  return {
+    ...next,
+    id: old.id,
+    ...(old.favorite && { favorite: true }),
+    ...(old.cookedCount && { cookedCount: old.cookedCount }),
+    ...(old.lastCookedAt && { lastCookedAt: old.lastCookedAt }),
+    ...(!next.tags?.length && old.tags?.length && { tags: old.tags }),
+    photos: [...new Set([...old.photos, ...next.photos, ...old.steps.flatMap(s => s.photos)])],
+  }
 }
 
 /** `next` est une nouvelle lecture de `old`, avant enregistrement : toutes les photos suivent, à leur étape si le compte n'a pas changé. */

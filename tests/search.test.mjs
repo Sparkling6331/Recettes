@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { search } from '../src/search.ts'
+import { allTags, search } from '../src/search.ts'
 
 const all = JSON.parse(readFileSync(new URL('./fixtures/recipes.json', import.meta.url)))
-const titles = (query, category = null) => search(all, query, category).map(x => x.recipe.title)
+const titles = (query, category = null, options = {}) => search(all, query, category, options).map(x => x.recipe.title)
 const withIngredient = name => ({ ...all[0], title: 'Essai', ingredients: [{ ...all[0].ingredients[0], name, plural: name }] })
 
 test('ingrédient, pluriel, accents', () => {
@@ -29,4 +29,21 @@ test('catégorie et recherche se combinent', () => {
   assert.equal(titles('', 'desserts').length, 2)
   assert.deepEqual(titles('beurre', 'desserts'), ['Tarte au citron meringuée'])
   assert.deepEqual(titles('tomate', 'desserts'), [])
+})
+test('favoris, filtre rapide (<= 30 min actif), étiquettes et tris', () => {
+  const tagged = [
+    { ...all[0], favorite: true, tags: ['Végétarien', 'Été'], updatedAt: 100, cookedCount: 1 },
+    { ...all[1], tags: ['Fête'], updatedAt: 400, cookedCount: 5 },
+    { ...all[2], tags: ['végétarien', 'Hiver'], updatedAt: 200, cookedCount: 2 },
+    { ...all[3], favorite: true, tags: ['Rapide'], updatedAt: 300, cookedCount: 0 },
+  ]
+  assert.deepEqual(allTags(tagged), ['Été', 'Fête', 'Hiver', 'Rapide', 'Végétarien'])
+  assert.deepEqual(search(tagged, '', null, { favorites: true }).map(x => x.recipe.id), ['rata', 'mousse'])
+  // Mousse au chocolat : 20 min actif (+ 3 h repos) -> passe le filtre rapide !
+  assert.deepEqual(search(tagged, '', null, { quick: true }).map(x => x.recipe.id), ['mousse'])
+  assert.deepEqual(search(tagged, '', null, { tag: 'Végétarien' }).map(x => x.recipe.id), ['rata', 'potimarron'])
+  assert.deepEqual(search(tagged, 'vegetarien', null).map(x => x.recipe.id), ['rata', 'potimarron'])
+  assert.deepEqual(search(tagged, '', null, { sort: 'recent' }).map(x => x.recipe.id), ['citron', 'mousse', 'potimarron', 'rata'])
+  assert.deepEqual(search(tagged, '', null, { sort: 'fast' }).map(x => x.recipe.id), ['mousse', 'potimarron', 'citron', 'rata'])
+  assert.deepEqual(search(tagged, '', null, { sort: 'cooked' }).map(x => x.recipe.id), ['citron', 'potimarron', 'rata', 'mousse'])
 })

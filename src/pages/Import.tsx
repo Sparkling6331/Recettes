@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Back from '../components/Back.tsx'
 import RecipeForm from '../components/RecipeForm.tsx'
@@ -21,6 +21,7 @@ export default function ImportPage() {
   const [error, setError] = useState('')
   /** Texte à copier à la main quand le téléphone refuse la copie. */
   const [byHand, setByHand] = useState('')
+  useEffect(() => { document.title = 'Importer · Recettes' }, [])
   const recipe = value?.recipe ?? null
   const unread = value?.unread
   const issues = useMemo((): Issue[] => {
