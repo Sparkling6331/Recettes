@@ -589,6 +589,8 @@ details.card > summary { font-weight: 600; min-height: 28px; overflow-wrap: anyw
 .peek-shop { margin: 0 20px; min-height: 38px; font-size: 14px; }
 .sheet-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .sheet-actions .button { padding: 10px 12px; font-size: 15px; text-align: center; }
+.sheet-actions .button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.sheet-shop { width: 100%; margin-top: 12px; }
 
 .tag-pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .tag-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 4px 12px; border-radius: 99px; border: 2px solid var(--line); background: var(--bg); font-size: 14px; font-weight: 600; }
@@ -641,7 +643,7 @@ details.card > summary { font-weight: 600; min-height: 28px; overflow-wrap: anyw
   @page { margin: 14mm; }
   :root, .dark, .fashion, .fashion.dark { --bg: #fff; --ink: #000; --soft: #444; --card: #fff; --line: #ccc; --accent-text: #000; --mark: #eee; --under: transparent; }
   body { background: #fff !important; color: #000 !important; font-size: 11pt; line-height: 1.45; }
-  .finder, .sheet-dock, .sheet-actions, .timer-bar, .update-bar, .toast-area, .hero .bar, .extras, .shots, .add-pill, .pax button, .danger, .link { display: none !important; }
+  .finder, .sheet-dock, .sheet-actions, .sheet-shop, .timer-bar, .update-bar, .toast-area, .hero .bar, .extras, .shots, .add-pill, .pax button, .danger, .link { display: none !important; }
   .split { display: block !important; }
   .screen, .sheet { max-width: none !important; padding: 0 !important; margin: 0 !important; display: block !important; }
   .hero { background: none !important; color: #000 !important; margin: 0 0 14px !important; padding: 0 0 10px !important; border-radius: 0 !important; border-bottom: 2px solid #000; display: block !important; }

@@ -173,6 +173,7 @@ function Sheet({ recipe }: { recipe: Recipe }) {
               </button></li>
             ))}
           </ul>
+          {recipe.ingredients.length > 0 && <button className="button plain sheet-shop" onClick={addToShopping}>+ Ajouter aux courses</button>}
           {view.checked.length > 0 && <button className="link" onClick={() => change({ checked: [] })}>Tout décocher</button>}
           {servings !== recipe.servings && <p className="soft">Recette prévue pour {recipe.servings}. Les temps et températures ne changent pas : surveille la cuisson et la taille du plat.</p>}
         </section>
@@ -202,7 +203,6 @@ function Sheet({ recipe }: { recipe: Recipe }) {
 
         {recipe.source && <p className="soft source">Source : {/^https?:\/\//i.test(recipe.source) ? <a href={recipe.source} target="_blank" rel="noreferrer">{sourceLabel(recipe.source)}</a> : recipe.source}</p>}
         <div className="sheet-actions">
-          <button className="button plain" onClick={addToShopping}>+ Courses</button>
           <button className="button plain" onClick={share}>Partager</button>
           <button className="button plain" onClick={() => window.print()}>Imprimer</button>
           <button className="button plain" onClick={copyForManger}>Copier pour Manger</button>

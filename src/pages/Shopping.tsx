@@ -65,7 +65,7 @@ export default function ShoppingPage() {
       {items.length === 0 ? (
         <section className="card">
           <p className="lead">Ta liste de courses est vide.</p>
-          <p className="soft">Ajoute des articles ci-dessus, ou appuie sur « + Courses » depuis n’importe quelle recette : les quantités d’un même ingrédient se cumulent automatiquement par rayon.</p>
+          <p className="soft">Ajoute des articles ci-dessus, ou appuie sur « + Ajouter aux courses » depuis n’importe quelle recette : les quantités d’un même ingrédient se cumulent automatiquement par rayon.</p>
         </section>
       ) : (
         <>

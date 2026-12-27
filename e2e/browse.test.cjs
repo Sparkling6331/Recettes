@@ -70,7 +70,9 @@ test('chercher, ouvrir, adapter, cocher, noter, photographier, et tout retrouver
   await p.shot('prenom')
   await page.getByLabel('Prénom').fill('Camille')
   await page.getByRole('button', { name: 'Continuer' }).click()
-  await page.getByText('Des dés <b>réguliers</b> !').waitFor()
+  // La note s'affiche un instant avant que la saisie se ferme.
+  await page.getByRole('paragraph').filter({ hasText: 'Des dés <b>réguliers</b> !' }).waitFor()
+  await page.getByLabel('Ta note').waitFor({ state: 'detached' })
 
   const file = await picture(page)
   await page.locator('.column > .shots input').setInputFiles(file)

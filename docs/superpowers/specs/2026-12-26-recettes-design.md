@@ -80,7 +80,7 @@ Planification de repas, autres langues que le français, appel direct d'une IA p
 ## Écrans
 
 1. **Accueil** : recherche (voir ci-dessous), filtres par catégorie, cartes avec temps total, difficulté, coût et photo de couverture (à défaut, un plat dessiné). Bouton **Importer**.
-2. **Fiche** : photos, temps en action, difficulté, coût, barre préparation / cuisson / repos, nombre de personnes, ingrédients à cocher, étapes avec photos et notes, notes de recette, boutons **Cuisiner**, **Modifier**, **+ Courses**, **Partager**, **Imprimer**, **Copier pour Manger**. Cœur de favori, commun à la famille.
+2. **Fiche** : photos, temps en action, difficulté, coût, barre préparation / cuisson / repos, nombre de personnes, ingrédients à cocher suivis du bouton **+ Ajouter aux courses**, étapes avec photos et notes, notes de recette, boutons **Cuisiner**, **Modifier**, **Partager**, **Imprimer**, **Copier pour Manger**. Cœur de favori, commun à la famille.
 3. **Mode cuisine** : une étape par écran en grands caractères, balayage, ingrédients de l'étape à cocher, photos de l'étape, minuteur, note, aperçu de l'étape suivante, écran maintenu allumé. Un minuteur lancé continue quand on change d'étape.
 4. **Import** : copier la demande, coller la réponse, corriger, enregistrer.
 5. **Éditeur** : tous les champs, pour la saisie à la main et les corrections.
