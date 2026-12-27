@@ -46,7 +46,11 @@ test('cent photos : celles du haut s’affichent encore au retour', async () => 
 test('courses : ajouter une recette et un article, cocher, reprendre', async () => {
   const p = await app.phone(), { page } = p
   await app.open(page, { recipes, route: '/r/rata' })
-  await page.getByRole('button', { name: '+ Courses' }).click()
+  const shop = page.getByRole('button', { name: '+ Ajouter aux courses' })
+  const top = async locator => (await locator.boundingBox()).y
+  assert.ok(await top(shop) > await top(page.locator('.ingredients')), 'le bouton suit les ingrédients')
+  assert.ok(await top(shop) < await top(page.getByRole('heading', { name: 'Préparation' })), 'le bouton précède les étapes')
+  await shop.click()
   await page.getByText('7 ingrédients ajoutés aux courses').waitFor()
   await page.goto(`${app.site}#/courses`)
   await page.getByLabel('Ajouter un article').fill('2 laitues')
