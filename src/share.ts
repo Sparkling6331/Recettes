@@ -48,3 +48,23 @@ export async function shareText(title: string, text: string): Promise<'shared' |
     return 'failed'
   }
 }
+
+/** Enregistre un fichier. Sur téléphone et tablette, par la feuille de partage (« Enregistrer dans Fichiers ») : une app installée n'a pas toujours de téléchargement. */
+export async function saveFile(file: File): Promise<boolean> {
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] })
+      return true
+    } catch (e) {
+      if (e instanceof Error && e.name === 'AbortError') return false
+    }
+  }
+  const url = URL.createObjectURL(file), link = document.createElement('a')
+  link.href = url
+  link.download = file.name
+  document.body.append(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  return true
+}

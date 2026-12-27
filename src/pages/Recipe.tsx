@@ -9,7 +9,7 @@ import StepText from '../components/StepText.tsx'
 import { KEPT_DAYS, trashRecipe } from '../db.ts'
 import { getView, setView, type View } from '../device.ts'
 import { useFilter } from '../filter.ts'
-import { editRecipe, useLibrary } from '../library.ts'
+import { editRecipe, setFavorite, useLibrary } from '../library.ts'
 import { toManger } from '../mangerExport.ts'
 import { ask, confirm, toast } from '../messages.ts'
 import { groupNotes } from '../notes.ts'
@@ -72,10 +72,7 @@ function Sheet({ recipe }: { recipe: Recipe }) {
 
   async function toggleFavorite() {
     const next = !recipe.favorite
-    await editRecipe(recipe.id, r => {
-      if (next) r.favorite = true
-      else delete r.favorite
-    })
+    await setFavorite(recipe.id, next)
     toast(next ? 'Ajoutée aux favoris' : 'Retirée des favoris')
   }
 

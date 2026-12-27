@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { downloadBackup, importBackup, parseBackup } from '../backup.ts'
+import { backupFile, exportBackup, importBackup, missingPhotos, parseBackup } from '../backup.ts'
 import Back from '../components/Back.tsx'
 import Bin from '../components/Bin.tsx'
 import Categories from '../components/Categories.tsx'
 import { ensureFashionFont, getLook, getName, getTheme, setLook, setName, setTheme, type Look, type Theme } from '../device.ts'
 import { useLibrary } from '../library.ts'
 import { ask, confirm, toast } from '../messages.ts'
+import { saveFile } from '../share.ts'
 import type { JoinMode, SyncState } from '../sync/engine.ts'
 import { getLink, isScriptUrl, makeInvitation, parseInvitation, type Link } from '../sync/invitation.ts'
 import { join, leave, syncNow, useSync } from '../sync/sync.ts'
@@ -72,43 +73,55 @@ export default function Settings() {
 }
 
 function BackupCard() {
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState('')
+  const [ready, setReady] = useState<{ file: File; recipes: number; photos: number; missing: number } | null>(null)
   const [error, setError] = useState('')
 
-  async function saveFile() {
-    setBusy(true)
+  /** Deux appuis : les photos peuvent venir du Drive, et le téléphone n'accepte d'enregistrer un fichier que juste après un appui. */
+  async function prepare() {
+    setBusy('Préparation…')
     setError('')
     try {
-      const count = await downloadBackup()
-      toast(count <= 1 ? `Sauvegarde téléchargée (${count} recette)` : `Sauvegarde téléchargée (${count} recettes)`)
-    } catch { setError('Impossible de créer la sauvegarde.') } finally { setBusy(false) }
+      const backup = await exportBackup(undefined, (done, total) => setBusy(`Préparation… ${done} ${total > 1 ? 'photos' : 'photo'} sur ${total}`))
+      const recipes = backup.recipes.filter(r => r.deletedAt === undefined).length
+      setReady({ file: backupFile(backup), recipes, photos: Object.keys(backup.photos).length, missing: missingPhotos(backup) })
+    } catch { setError('Impossible de créer la sauvegarde.') } finally { setBusy('') }
+  }
+
+  async function keep() {
+    if (ready && await saveFile(ready.file)) { setReady(null); toast('Sauvegarde enregistrée') }
   }
 
   async function restoreFile(file?: File) {
     if (!file) return
-    setBusy(true)
+    setBusy('Import…')
     setError('')
     try {
       const parsed = parseBackup(await file.text())
       const active = parsed.recipes.filter(r => r.deletedAt === undefined).length
       if (!await confirm(
         'Importer cette sauvegarde ?',
-        `Elle contient ${active} ${active > 1 ? 'recettes' : 'recette'}. Les recettes existantes ne sont pas effacées ; les versions plus récentes sont fusionnées.`,
+        `Elle contient ${active} ${active > 1 ? 'recettes' : 'recette'}. Rien n’est effacé : ce qui manque est ajouté, même ce qui a été supprimé depuis, et la version la plus récente est gardée.`,
         'Importer',
       )) return
       const done = await importBackup(parsed)
       toast(done.recipes ? `${done.recipes} ${done.recipes > 1 ? 'recettes importées' : 'recette importée'}` : 'Tout était déjà à jour')
-    } catch (e) { setError(e instanceof Error ? e.message : 'Sauvegarde illisible.') } finally { setBusy(false) }
+    } catch (e) { setError(e instanceof Error ? e.message : 'Sauvegarde illisible.') } finally { setBusy('') }
   }
 
   return (
     <details className="card">
       <summary><h2>Sauvegarde</h2></summary>
       <p className="soft">Exporte une copie complète de ton livre (recettes, notes, catégories et photos) sur cet appareil, ou restaure un fichier existant.</p>
-      <button className="button plain" onClick={saveFile} disabled={busy}>Télécharger une sauvegarde</button>
+      {ready ? <>
+        <p>{ready.recipes} {ready.recipes > 1 ? 'recettes' : 'recette'} et {ready.photos} {ready.photos > 1 ? 'photos' : 'photo'}.</p>
+        {ready.missing > 0 && <p className="bad" role="alert">{ready.missing > 1 ? `${ready.missing} photos n’ont pas pu être récupérées` : 'Une photo n’a pas pu être récupérée'} du Drive. Pour une copie complète, vérifie la connexion et recommence.</p>}
+        <button className="button" onClick={keep}>Enregistrer le fichier</button>
+        {ready.missing > 0 && <button className="button plain" onClick={prepare} disabled={!!busy}>{busy || 'Recommencer'}</button>}
+      </> : <button className="button plain" onClick={prepare} disabled={!!busy}>{busy || 'Préparer une sauvegarde'}</button>}
       <label className="button plain file-button">
-        {busy ? 'Import…' : 'Importer une sauvegarde'}
-        <input type="file" accept="application/json,.json" disabled={busy} onChange={e => { void restoreFile(e.target.files?.[0]); e.target.value = '' }} />
+        Importer une sauvegarde
+        <input type="file" accept="application/json,.json" disabled={!!busy} onChange={e => { void restoreFile(e.target.files?.[0]); e.target.value = '' }} />
       </label>
       {error && <p className="bad" role="alert">{error}</p>}
     </details>

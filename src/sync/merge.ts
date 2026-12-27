@@ -14,6 +14,23 @@ export function emptyPer<T>(make: () => T): Record<SyncTable, T> {
   return Object.fromEntries(SYNC_TABLES.map(t => [t, make()])) as Record<SyncTable, T>
 }
 
+/** Ce qu'un simple appui change. Daté à part, pour ne jamais écraser la correction qu'un autre fait à la recette. */
+export const MARKS: ReadonlySet<string> = new Set(['favorite', 'favoriteAt', 'cookedCount', 'lastCookedAt'] satisfies (keyof Recipe)[])
+
+/** `row` a le contenu le plus récent ; `other` peut avoir un cœur ou une cuisson plus récents. */
+function mergeMarks(row: Recipe, other: Recipe): Recipe {
+  const out = { ...row }
+  if ((other.favoriteAt ?? 0) > (row.favoriteAt ?? 0)) {
+    out.favoriteAt = other.favoriteAt
+    if (other.favorite) out.favorite = true
+    else delete out.favorite
+  }
+  const cooked = Math.max(row.cookedCount ?? 0, other.cookedCount ?? 0), last = Math.max(row.lastCookedAt ?? 0, other.lastCookedAt ?? 0)
+  if (cooked) out.cookedCount = cooked
+  if (last) out.lastCookedAt = last
+  return out
+}
+
 const stamp = (r: SyncRow) => r.updatedAt ?? 0
 const byId = (a: SyncRow, b: SyncRow) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 
@@ -63,7 +80,8 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
     const rows = new Map((local.tables as Rows)[t].map(r => [r.id, r]))
     for (const r of (remote.tables as Rows)[t]) {
       const mine = rows.get(r.id)
-      if (!mine || stamp(r) >= stamp(mine)) rows.set(r.id, r)
+      const [row, other] = !mine || stamp(r) >= stamp(mine) ? [r, mine] : [mine, r]
+      rows.set(r.id, t === 'recipes' && other ? mergeMarks(row as Recipe, other as Recipe) : row)
     }
     for (const r of rows.values()) {
       if ((deleted[t][r.id] ?? -1) >= stamp(r)) continue

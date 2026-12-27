@@ -218,7 +218,7 @@ html:has(.fit) { overscroll-behavior: none; }
 /* ---------- Grand écran : l'accueil en largeur ; en paysage, le volet à gauche ---------- */
 .finder, .shelf { display: contents; }
 .split { width: 100%; }
-.brand a { text-decoration: none; }
+.brand a { display: flex; align-items: center; gap: inherit; min-height: 44px; text-decoration: none; }
 .fashion .finder .titles a { border-radius: 0; }
 @media (min-width: 700px) {
   .home { max-width: 860px; }
@@ -435,12 +435,8 @@ main > .screen { width: 100%; }
 .big.long { font-size: clamp(22px, 5.8vw, 30px); }
 .cook .big .qty { color: inherit; font-weight: 800; background: linear-gradient(transparent 62%, var(--mark) 0); }
 .dark .cook .big .qty { color: var(--mark); background: none; }
-.uses { list-style: none; display: grid; gap: 8px; }
-.uses.compact { grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); }
-.uses button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 14px; text-align: left; border-radius: 16px; background: var(--inset); font-size: 18px; font-weight: 700; line-height: 1.25; }
-.uses.compact button { min-height: 46px; padding: 8px 11px; gap: 9px; font-size: 15px; }
-.uses.compact i { width: 24px; height: 24px; border-width: 2.5px; }
-.uses.compact [aria-pressed=true] i::before { font-size: 14px; }
+.uses { list-style: none; display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.uses button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 14px; text-align: left; border-radius: 16px; background: var(--inset); font-size: 20px; font-weight: 700; line-height: 1.25; }
 .uses span { min-width: 0; overflow-wrap: anywhere; }
 .uses i { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--soft); display: grid; place-items: center; font-style: normal; color: #fff; }
 .uses [aria-pressed=true] { color: var(--soft); }
@@ -645,7 +641,7 @@ details.card > summary { font-weight: 600; min-height: 28px; overflow-wrap: anyw
   @page { margin: 14mm; }
   :root, .dark, .fashion, .fashion.dark { --bg: #fff; --ink: #000; --soft: #444; --card: #fff; --line: #ccc; --accent-text: #000; --mark: #eee; --under: transparent; }
   body { background: #fff !important; color: #000 !important; font-size: 11pt; line-height: 1.45; }
-  .finder, .sheet-dock, .sheet-actions, .timer-bar, .update-bar, .toast-area, .hero .bar, .extras, .shots, .pax button, .danger, .link { display: none !important; }
+  .finder, .sheet-dock, .sheet-actions, .timer-bar, .update-bar, .toast-area, .hero .bar, .extras, .shots, .add-pill, .pax button, .danger, .link { display: none !important; }
   .split { display: block !important; }
   .screen, .sheet { max-width: none !important; padding: 0 !important; margin: 0 !important; display: block !important; }
   .hero { background: none !important; color: #000 !important; margin: 0 0 14px !important; padding: 0 0 10px !important; border-radius: 0 !important; border-bottom: 2px solid #000; display: block !important; }
@@ -657,9 +653,10 @@ details.card > summary { font-weight: 600; min-height: 28px; overflow-wrap: anyw
   .ingredients { grid-template-columns: repeat(3, 1fr) !important; gap: 6px !important; margin-bottom: 14px; }
   .ingredients button { min-height: 0 !important; padding: 6px 8px !important; box-shadow: none !important; outline: 1px solid #ccc !important; }
   .ingredients b { font-size: 12pt !important; color: #000 !important; }
+  .pax output::after { content: ' pers.'; }
   .steps { gap: 10px !important; padding-top: 0 !important; }
   .steps li { break-inside: avoid; padding: 10px 12px 10px 42px !important; border: 1px solid #ccc !important; }
-  .steps li::before { top: 8px !important; left: 8px !important; min-width: 26px !important; height: 26px !important; font-size: 12pt !important; background: #000 !important; color: #fff !important; box-shadow: none !important; }
+  .steps li::before { top: 8px !important; left: 8px !important; min-width: 26px !important; height: 26px !important; padding: 0 !important; font-size: 12pt !important; background: none !important; color: #000 !important; border: 1px solid #000; box-shadow: none !important; }
   .steps li > p { font-size: 11pt !important; }
   .note { background: none !important; border: 1px solid #bbb; color: #000 !important; break-inside: avoid; }
 }

@@ -1,5 +1,6 @@
 import { db, type RecettesDb } from './db.ts'
-import { fromBase64, toBase64 } from './sync/photos.ts'
+import type { Deleted, SyncRow, SyncTable } from './sync/merge.ts'
+import { fromBase64, takePhoto, toBase64 } from './sync/photos.ts'
 import type { Category, Note, Recipe } from './types.ts'
 
 export interface Backup {
@@ -19,29 +20,34 @@ export interface ImportSummary {
   photos: number
 }
 
-/** Exporte tout le livre local (recettes, notes, catégories et photos présentes sur l'appareil). */
-export async function exportBackup(base: RecettesDb = db): Promise<Backup> {
-  const [recipes, notes, categories, storedPhotos] = await Promise.all([
-    base.recipes.toArray(),
-    base.notes.toArray(),
-    base.categories.toArray(),
-    base.photos.toArray(),
-  ])
-  const cited = new Set(recipes.flatMap(r => [...r.photos, ...r.steps.flatMap(s => s.photos)]))
-  const photos: Record<string, string> = {}
-  for (const photo of storedPhotos) {
-    if (cited.has(photo.id)) photos[photo.id] = toBase64(photo.data)
+const cited = (recipes: Recipe[]) => [...new Set(recipes.flatMap(r => [...r.photos, ...r.steps.flatMap(s => s.photos)]))]
+
+/** Après tant d'échecs de suite, le Drive est injoignable : inutile d'attendre pour chaque photo. */
+const GIVE_UP = 4
+
+/** Tout le livre, avec toutes les photos citées : celles qui ne sont pas sur l'appareil viennent du Drive. Voir `missingPhotos`. */
+export async function exportBackup(base: RecettesDb = db, onPhoto: (done: number, total: number) => void = () => {}, take = (id: string) => takePhoto(id, base)): Promise<Backup> {
+  const [recipes, notes, categories] = await Promise.all([base.recipes.toArray(), base.notes.toArray(), base.categories.toArray()])
+  const photos: Record<string, string> = {}, ids = cited(recipes)
+  let next = 0, done = 0, failures = 0
+  async function work() {
+    while (next < ids.length) {
+      const id = ids[next++], local = await base.photos.get(id)
+      const data = local?.data ?? (failures < GIVE_UP ? await take(id).catch(() => null) : null)
+      if (data) photos[id] = toBase64(data)
+      if (!local) failures = data ? 0 : failures + 1
+      onPhoto(++done, ids.length)
+    }
   }
-  return {
-    app: 'recettes-backup',
-    version: 1,
-    exportedAt: new Date().toISOString(),
-    recipes,
-    notes,
-    categories,
-    photos,
-  }
+  await Promise.all([work(), work(), work(), work()])
+  return { app: 'recettes-backup', version: 1, exportedAt: new Date().toISOString(), recipes, notes, categories, photos }
 }
+
+/** Le nombre de photos citées que la sauvegarde n'a pas. */
+export const missingPhotos = (backup: Backup) => cited(backup.recipes).filter(id => !backup.photos[id]).length
+
+export const backupFile = (backup: Backup) =>
+  new File([JSON.stringify(backup)], `recettes-sauvegarde-${backup.exportedAt.slice(0, 10)}.json`, { type: 'application/json' })
 
 export function parseBackup(text: string): Backup {
   let raw: unknown
@@ -68,15 +74,21 @@ export function parseBackup(text: string): Backup {
   }
 }
 
-/** Fusionne une sauvegarde dans la base locale : ajoute ce qui manque et met à jour ce qui est plus récent. */
+/** Fusionne une sauvegarde dans la base locale : ajoute ce qui manque, même supprimé depuis, et met à jour ce qui est plus récent. */
 export async function importBackup(backup: Backup, base: RecettesDb = db): Promise<ImportSummary> {
   const summary: ImportSummary = { recipes: 0, notes: 0, categories: 0, photos: 0 }
-  await base.transaction('rw', [base.recipes, base.notes, base.categories, base.photos], async () => {
+  await base.transaction('rw', [base.recipes, base.notes, base.categories, base.photos, base.syncMeta], async () => {
+    const deleted = (await base.syncMeta.get('deleted'))?.value as Deleted | undefined
+    // Plus récent que sa suppression : sinon la prochaine synchronisation l'effacerait de nouveau.
+    const revived = <T extends SyncRow>(table: SyncTable, row: T): T => {
+      const at = deleted?.[table]?.[row.id]
+      return at !== undefined && at >= (row.updatedAt ?? 0) ? { ...row, updatedAt: at + 1 } : row
+    }
     for (const c of backup.categories) {
       if (!c?.id || typeof c.name !== 'string') continue
       const existing = await base.categories.get(c.id)
       if (!existing || (c.updatedAt ?? 0) > (existing.updatedAt ?? 0)) {
-        await base.categories.put(c)
+        await base.categories.put(existing ? c : revived('categories', c))
         if (!existing) summary.categories++
       }
     }
@@ -84,7 +96,7 @@ export async function importBackup(backup: Backup, base: RecettesDb = db): Promi
       if (!r?.id || typeof r.title !== 'string') continue
       const existing = await base.recipes.get(r.id)
       if (!existing || (r.updatedAt ?? 0) > (existing.updatedAt ?? 0)) {
-        await base.recipes.put(r)
+        await base.recipes.put(existing ? r : revived('recipes', r))
         summary.recipes++
       }
     }
@@ -92,7 +104,7 @@ export async function importBackup(backup: Backup, base: RecettesDb = db): Promi
       if (!n?.id || !n.recipeId || typeof n.text !== 'string') continue
       const existing = await base.notes.get(n.id)
       if (!existing || (n.updatedAt ?? 0) > (existing.updatedAt ?? 0)) {
-        await base.notes.put(n)
+        await base.notes.put(existing ? n : revived('notes', n))
         summary.notes++
       }
     }
@@ -106,19 +118,4 @@ export async function importBackup(backup: Backup, base: RecettesDb = db): Promi
     }
   })
   return summary
-}
-
-export async function downloadBackup(base: RecettesDb = db): Promise<number> {
-  const backup = await exportBackup(base)
-  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const date = new Date().toISOString().slice(0, 10)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = `recettes-sauvegarde-${date}.json`
-  document.body.append(link)
-  link.click()
-  link.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-  return backup.recipes.filter(r => r.deletedAt === undefined).length
 }

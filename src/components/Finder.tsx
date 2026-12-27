@@ -20,10 +20,11 @@ export default function Finder({ filter, change, found, current }: ReturnType<ty
   const hasFavs = filter.favorites || recipes.some(r => r.favorite)
   const allActive = !filter.category && !filter.favorites && !filter.quick && !filter.tag
   const Title = current ? 'p' : 'h1'
+  const logo = <img src={`${import.meta.env.BASE_URL}icons/icon.svg`} alt="" width="44" height="44" />
   return (
     <div className="finder">
       <header className="bar">
-        <Title className="brand"><img src={`${import.meta.env.BASE_URL}icons/icon.svg`} alt="" width="44" height="44" />{current ? <Link to="/">Recettes</Link> : <span>Recettes</span>}</Title>
+        <Title className="brand">{current ? <Link to="/" aria-label="Recettes">{logo}Recettes</Link> : <>{logo}<span>Recettes</span></>}</Title>
         <div className="head-actions">
           <Link className="ghost" to="/courses" viewTransition aria-label={toBuy ? `Courses, ${toBuy} articles` : 'Courses'}>Courses{toBuy > 0 ? ` (${toBuy})` : ''}</Link>
           <Link className="ghost" to="/reglages" viewTransition>Réglages</Link>
