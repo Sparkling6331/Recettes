@@ -63,13 +63,14 @@ export function Rail({ items, onOpen, name, fashion }: Props & { name: string; f
     const el = rail.current!
     if (left.name === name) el.scrollLeft = left.index * step()
     function place() {
+      const room = el.clientWidth / step(), spread = Math.max(34, Math.min(120, (room - 1) * 50)), pull = room > 2 ? 42 : 22
       const at = el.scrollLeft / step(), middle = Math.max(0, Math.min(items.length - 1, Math.round(at)))
       for (const [i, li] of ([...el.children] as HTMLElement[]).entries()) {
         const d = i - at
-        li.style.visibility = (fashion ? d < -.98 || d > 3.4 : Math.abs(d) > 2.4) ? 'hidden' : ''
+        li.style.visibility = (fashion ? d < -.98 || d > 3.4 : Math.abs(d) > 3.4) ? 'hidden' : ''
         li.style.zIndex = String(fashion ? 20 - Math.round(Math.max(-2, Math.min(4, d)) * 5) : 20 - Math.round(Math.min(4, Math.abs(d)) * 5))
         if (fashion) li.style.perspectiveOrigin = eye(d)
-        if (Math.abs(d) < 4) (li.firstElementChild as HTMLElement).style.transform = fashion ? walk(d, i) : turn(d)
+        if (Math.abs(d) < 4) (li.firstElementChild as HTMLElement).style.transform = fashion ? walk(d, i, spread) : turn(d, pull)
       }
       floor.current?.style.setProperty('transform', `translateY(${(at % 1 * 80).toFixed(1)}px)`)
       left = { name, index: middle }
@@ -87,7 +88,7 @@ export function Rail({ items, onOpen, name, fashion }: Props & { name: string; f
     <div className={fashion ? 'rail-area catwalk' : 'rail-area'}>
       {fashion && <div className="podium" aria-hidden="true"><div><i ref={floor} /></div></div>}
       <ul className="rail" ref={rail}>
-        {items.map((item, i) => <li key={item.recipe.id}><Card item={item} near={within(near, i)} cover={fashion} onClick={el => (i === index ? onOpen(item.recipe, el) : show(i))} /></li>)}
+        {items.map((item, i) => <li key={item.recipe.id} data-front={i === index}><Card item={item} near={within(near, i)} cover={fashion} onClick={el => (i === index ? onOpen(item.recipe, el) : show(i))} /></li>)}
       </ul>
       <div className="rail-steps">
         <button disabled={index === 0} onClick={() => show(index - 1)} aria-label="Recette précédente">←</button>

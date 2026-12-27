@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Back from '../components/Back.tsx'
+import Finder from '../components/Finder.tsx'
 import Notes from '../components/Notes.tsx'
 import PhotoStrip from '../components/PhotoStrip.tsx'
 import Plate from '../components/Plate.tsx'
 import StepText from '../components/StepText.tsx'
 import { KEPT_DAYS, trashRecipe } from '../db.ts'
 import { getView, setView, type View } from '../device.ts'
+import { useFilter } from '../filter.ts'
 import { editRecipe, useLibrary } from '../library.ts'
 import { toManger } from '../mangerExport.ts'
 import { ask, confirm, toast } from '../messages.ts'
@@ -14,12 +16,14 @@ import { groupNotes } from '../notes.ts'
 import { duration, MAX_SERVINGS, scaled } from '../quantities.ts'
 import { tintStyle } from '../tint.ts'
 import type { Recipe } from '../types.ts'
+import { useWide } from '../useWide.ts'
 
 const TIMES = [['prep', 'Préparation', '#d33a24'], ['cook', 'Cuisson', '#f59a23'], ['rest', 'Repos', '#8d9bc4']] as const
 
 export default function RecipePage() {
   const { id } = useParams(), recipe = useLibrary().recipes.find(r => r.id === id)
-  if (recipe) return <Sheet key={recipe.id} recipe={recipe} />
+  const filtering = useFilter(), wide = useWide()
+  if (recipe) return <div className="split">{wide && <Finder {...filtering} current={recipe.id} />}<Sheet key={recipe.id} recipe={recipe} /></div>
   return (
     <div className="screen">
       <Back />
