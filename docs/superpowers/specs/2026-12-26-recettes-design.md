@@ -72,6 +72,7 @@ Planification de repas, liste de courses, autres langues que le français, appel
 - L'assiette est en volume : photo de couverture, sinon un plat dessiné choisi d'après le titre (`src/dishes.ts`).
 - Fiche (1.6.0) : grande assiette qui bascule au défilement, ingrédients en touches à enfoncer, deux colonnes à partir de 900 px. Cuisine (1.6.0) : étape sur une fiche posée sur les suivantes, assiette qui se remplit au fil des étapes. Les textes restent à plat, comme l'import et la saisie.
 - Seules les cartes proches de l'écran portent une assiette. « Réduire les animations » remet tout à plat.
+- **Paysage (1.7.0)** : à partir de 700 px de large, un volet à gauche (`Finder`) porte la recherche, les catégories, la liste des recettes et « Importer ». Il reste sur la fiche : on passe d'une recette à l'autre sans revenir à l'accueil. À droite, les cartes prennent toute la place. Sur téléphone couché, l'accueil montre les catégories sans la liste. iPad en portrait : deux colonnes de cartes. `e2e/landscape.test.cjs`.
 - **Thème (1.6.0)** : Automatique (suit l'appareil), Clair ou Sombre, dans Réglages, propre à chaque appareil et valable pour les trois affichages. En sombre, les cartes gardent leur couleur ; la fiche et la cuisine prennent un fond sombre teinté. `e2e/theme.test.cjs` vérifie le contraste des textes, écran par écran.
 - Safari : jamais la fonction `perspective()` (affichage faux), la propriété CSS seulement ; pas d'`overflow: clip` avec des coins arrondis autour du relief (il disparaît) ; la fermeture ne dépend jamais de la fin d'une animation.
 

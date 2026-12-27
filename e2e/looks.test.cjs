@@ -71,7 +71,7 @@ test('présentoir et Fashion tiennent dans l’écran, sans défilement inutile'
       await page.getByText(`1 sur ${recipes.length}`).waitFor()
       const seen = await page.evaluate(() => {
         const box = s => document.querySelector(s).getBoundingClientRect()
-        return { page: document.documentElement.scrollHeight, steps: box('.rail-steps').bottom, card: Math.round(box('.rail li').height), out: box('.block .meta').bottom > box('.block .top').bottom, crossed: box('.rail-steps button:last-child').right > box('.fab').left }
+        return { page: document.documentElement.scrollHeight, steps: box('.rail-steps').bottom, card: Math.round(box('.rail li').height), out: box('.block .meta').bottom > box('.block .top').bottom, crossed: box('.rail-steps button:last-child').right > box('.fab').left && box('.rail-steps button').left < box('.fab').right }
       })
       assert.equal(seen.page, height, `${look} ${width} × ${height}`)
       assert.ok(seen.steps <= height && seen.card >= 300 && !seen.crossed && !seen.out, JSON.stringify(seen))
