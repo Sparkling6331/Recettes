@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Back from '../components/Back.tsx'
 import RecipeForm from '../components/RecipeForm.tsx'
@@ -26,6 +26,7 @@ function Editor({ id }: { id?: string }) {
   const recipe = value?.recipe
   const issues = useMemo(() => (recipe ? check(recipe) : []), [recipe])
   const [saving, setSaving] = useState(false)
+  useEffect(() => { document.title = id ? `Modifier · Recettes` : 'Nouvelle recette · Recettes' }, [id])
 
   async function save() {
     setSaving(true)

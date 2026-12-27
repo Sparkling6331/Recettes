@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { createHashRouter, Outlet, RouterProvider, ScrollRestoration } from 'react-router-dom'
 import DialogHost from './components/Dialog.tsx'
@@ -6,19 +7,21 @@ import TimerBar from './components/TimerBar.tsx'
 import Toast from './components/Toast.tsx'
 import UpdateBar from './components/UpdateBar.tsx'
 import { LibraryContext, readLibrary } from './library.ts'
-import CookPage from './pages/Cook.tsx'
-import EditPage from './pages/Edit.tsx'
 import Home from './pages/Home.tsx'
-import ImportPage from './pages/Import.tsx'
 import RecipePage from './pages/Recipe.tsx'
-import Settings from './pages/Settings.tsx'
+
+const CookPage = lazy(() => import('./pages/Cook.tsx'))
+const EditPage = lazy(() => import('./pages/Edit.tsx'))
+const ImportPage = lazy(() => import('./pages/Import.tsx'))
+const Settings = lazy(() => import('./pages/Settings.tsx'))
+const ShoppingPage = lazy(() => import('./pages/Shopping.tsx'))
 
 function Layout() {
   const library = useLiveQuery(() => readLibrary())
   if (!library) return null
   return (
     <LibraryContext value={library}>
-      <PlateLight /><UpdateBar /><TimerBar /><main><Outlet /></main><Toast /><DialogHost /><ScrollRestoration />
+      <PlateLight /><UpdateBar /><TimerBar /><main><Suspense fallback={null}><Outlet /></Suspense></main><Toast /><DialogHost /><ScrollRestoration />
     </LibraryContext>
   )
 }
@@ -37,6 +40,7 @@ const router = createHashRouter([
   { element: <Layout />, errorElement: <Broken />, children: [
     { path: '/r/:id', element: <RecipePage /> },
     { path: '/cuisine/:id', element: <CookPage /> },
+    { path: '/courses', element: <ShoppingPage /> },
     { path: '/importer', element: <ImportPage /> },
     { path: '/nouvelle', element: <EditPage key="new" /> },
     { path: '/modifier/:id', element: <EditPage /> },

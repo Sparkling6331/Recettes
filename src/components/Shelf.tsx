@@ -118,9 +118,17 @@ function Card({ item: { recipe, hits }, near, cover = false, onClick }: { item: 
 
 export function Meta({ recipe }: { recipe: Recipe }) {
   const times = [recipe.prep, recipe.cook, recipe.rest]
+  const active = (recipe.prep ?? 0) + (recipe.cook ?? 0)
+  const rest = recipe.rest ?? 0
+  const timeLabel = times.every(t => t === null)
+    ? 'Temps à compléter'
+    : active > 0 && rest > 0
+      ? `${duration(active)} (+${duration(rest)})`
+      : duration(active + rest)
   return (
     <span className="meta">
-      <span>{times.every(t => t === null) ? 'Temps à compléter' : duration(times.reduce<number>((a, b) => a + (b ?? 0), 0))}</span>
+      {recipe.favorite && <span aria-label="Favori">♥</span>}
+      <span>{timeLabel}</span>
       {recipe.difficulty && <span>{recipe.difficulty}</span>}
       {recipe.cost && <span>{recipe.cost}</span>}
     </span>

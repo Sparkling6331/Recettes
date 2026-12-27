@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { downloadBackup, importBackup, parseBackup } from '../backup.ts'
 import Back from '../components/Back.tsx'
 import Bin from '../components/Bin.tsx'
 import Categories from '../components/Categories.tsx'
-import { getLook, getName, getTheme, setLook, setName, setTheme, type Look, type Theme } from '../device.ts'
+import { ensureFashionFont, getLook, getName, getTheme, setLook, setName, setTheme, type Look, type Theme } from '../device.ts'
 import { useLibrary } from '../library.ts'
 import { ask, confirm, toast } from '../messages.ts'
 import type { JoinMode, SyncState } from '../sync/engine.ts'
@@ -25,6 +26,12 @@ export default function Settings() {
   const [look, keepLook] = useState(getLook)
   const [theme, keepTheme] = useState(getTheme)
   const sync = useSync()
+
+  useEffect(() => {
+    document.title = 'Réglages · Recettes'
+    ensureFashionFont()
+  }, [])
+
   return (
     <div className="screen">
       <Back />
@@ -57,9 +64,54 @@ export default function Settings() {
       {link && <Shared link={link} sync={sync} onLeave={() => keep(null)} />}
       {(!link || sync.status === 'refused') && <Join onJoin={() => keep(getLink())} />}
       <Categories />
+      <BackupCard />
       <Bin />
       <p className="version">Version {APP_VERSION}</p>
     </div>
+  )
+}
+
+function BackupCard() {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function saveFile() {
+    setBusy(true)
+    setError('')
+    try {
+      const count = await downloadBackup()
+      toast(count <= 1 ? `Sauvegarde téléchargée (${count} recette)` : `Sauvegarde téléchargée (${count} recettes)`)
+    } catch { setError('Impossible de créer la sauvegarde.') } finally { setBusy(false) }
+  }
+
+  async function restoreFile(file?: File) {
+    if (!file) return
+    setBusy(true)
+    setError('')
+    try {
+      const parsed = parseBackup(await file.text())
+      const active = parsed.recipes.filter(r => r.deletedAt === undefined).length
+      if (!await confirm(
+        'Importer cette sauvegarde ?',
+        `Elle contient ${active} ${active > 1 ? 'recettes' : 'recette'}. Les recettes existantes ne sont pas effacées ; les versions plus récentes sont fusionnées.`,
+        'Importer',
+      )) return
+      const done = await importBackup(parsed)
+      toast(done.recipes ? `${done.recipes} ${done.recipes > 1 ? 'recettes importées' : 'recette importée'}` : 'Tout était déjà à jour')
+    } catch (e) { setError(e instanceof Error ? e.message : 'Sauvegarde illisible.') } finally { setBusy(false) }
+  }
+
+  return (
+    <details className="card">
+      <summary><h2>Sauvegarde</h2></summary>
+      <p className="soft">Exporte une copie complète de ton livre (recettes, notes, catégories et photos) sur cet appareil, ou restaure un fichier existant.</p>
+      <button className="button plain" onClick={saveFile} disabled={busy}>Télécharger une sauvegarde</button>
+      <label className="button plain file-button">
+        {busy ? 'Import…' : 'Importer une sauvegarde'}
+        <input type="file" accept="application/json,.json" disabled={busy} onChange={e => { void restoreFile(e.target.files?.[0]); e.target.value = '' }} />
+      </label>
+      {error && <p className="bad" role="alert">{error}</p>}
+    </details>
   )
 }
 

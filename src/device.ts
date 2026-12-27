@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react'
+
 /** Ce qui ne concerne que cet appareil : prénom, et pour chaque recette le nombre de personnes et les ingrédients cochés. */
 export interface View { servings: number | null; checked: string[] }
 
@@ -17,6 +19,8 @@ export const setName = (name: string) => write(NAME, name.trim())
 export const LOOKS = ['table', 'rail', 'fashion'] as const
 export type Look = typeof LOOKS[number]
 const LOOK = 'recettes.look'
+const lookListeners = new Set<() => void>()
+
 export function getLook(): Look {
   const saved = read<Look>(LOOK, 'table')
   return LOOKS.includes(saved) ? saved : 'table'
@@ -24,6 +28,18 @@ export function getLook(): Look {
 export function setLook(look: Look) {
   write(LOOK, look)
   dress()
+  lookListeners.forEach(fn => fn())
+}
+export function useLook(): Look {
+  return useSyncExternalStore(fn => { lookListeners.add(fn); return () => { lookListeners.delete(fn) } }, getLook)
+}
+
+let fashionFontLoaded = false
+/** Charge Bodoni Moda à la demande (mode Fashion et aperçu dans Réglages) pour alléger le démarrage. */
+export function ensureFashionFont() {
+  if (fashionFontLoaded) return
+  fashionFontLoaded = true
+  void import('@fontsource-variable/bodoni-moda')
 }
 
 /** `auto` suit le réglage du téléphone. `index.html` relit cette clé avant le premier affichage, pour éviter un éclair blanc. */
@@ -42,8 +58,9 @@ export function setTheme(theme: Theme) {
 const night = () => matchMedia('(prefers-color-scheme: dark)')
 /** Pose le style et le thème sur toute la page, y compris la barre d'état du téléphone. */
 export function dress() {
-  const page = document.documentElement, theme = getTheme()
-  page.classList.toggle('fashion', getLook() === 'fashion')
+  const page = document.documentElement, theme = getTheme(), fashion = getLook() === 'fashion'
+  if (fashion) ensureFashionFont()
+  page.classList.toggle('fashion', fashion)
   page.classList.toggle('dark', theme === 'dark' || (theme === 'auto' && night().matches))
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(page).getPropertyValue('--bg').trim())
 }

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Back from '../components/Back.tsx'
 import Notes from '../components/Notes.tsx'
@@ -6,7 +6,7 @@ import Plate from '../components/Plate.tsx'
 import PhotoStrip from '../components/PhotoStrip.tsx'
 import StepText from '../components/StepText.tsx'
 import { getView } from '../device.ts'
-import { useLibrary } from '../library.ts'
+import { editRecipe, useLibrary } from '../library.ts'
 import { toast } from '../messages.ts'
 import { groupNotes } from '../notes.ts'
 import { MAX_SERVINGS, scaled } from '../quantities.ts'
@@ -34,46 +34,78 @@ function Cook({ recipe }: { recipe: Recipe }) {
   const [side, setSide] = useState(1)
   const [used, setUsed] = useState<string[]>([])
   const steps = recipe.steps.length
-  const { ref, handlers } = useSwipe(go)
-  useWakeLock()
 
-  function go(by: number): boolean {
+  const go = useCallback((by: number): boolean => {
     const next = index + by
     if (next < 0 || next >= recipe.steps.length) return false
     setSide(by)
     setParams({ p: String(servings), e: String(next + 1) }, { replace: true, state })
     return true
-  }
+  }, [index, recipe.steps.length, servings, setParams, state])
+
   // Revient sur la fiche d'où l'on vient, sans l'empiler une seconde fois.
-  const leave = () => (state?.sheet ? navigate(-1) : navigate(`/r/${recipe.id}`, { replace: true, viewTransition: true }))
+  const leave = useCallback(() => (state?.sheet ? navigate(-1) : navigate(`/r/${recipe.id}`, { replace: true, viewTransition: true })), [navigate, recipe.id, state])
+  const { ref, handlers } = useSwipe(go)
+  useWakeLock()
+
+  useEffect(() => { document.title = `Cuisiner · ${recipe.title}` }, [recipe.title])
+
+  // Raccourcis clavier (ordinateur / tablette) : flèches pour les étapes, Espace pour le minuteur, Échap pour quitter.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return
+      const target = e.target instanceof Element ? e.target : null
+      if (target?.closest('input, textarea, select, [contenteditable]')) return
+      if (e.key === 'ArrowRight') { e.preventDefault(); go(1) }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1) }
+      else if (e.key === 'Escape') { e.preventDefault(); leave() }
+      else if (e.key === ' ' && step.minutes && !target?.closest('button, a')) {
+        e.preventDefault()
+        const id = `${recipe.id}:${step.id}`
+        const active = timers.list().find(t => t.key === id)
+        if (!active) { allowSound(); timers.start(id, step.minutes, `${recipe.title}, étape ${index + 1}`) }
+        else if (active.state === 'running') timers.pause(id)
+        else if (active.state === 'paused') { allowSound(); timers.resume(id) }
+        else timers.cancel(id)
+      }
+    }
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  }, [go, leave, recipe.id, recipe.title, step.id, step.minutes, index])
 
   return (
     <div className="screen cook tinted" style={tintStyle(recipe.id)} {...handlers}>
       <header className="cook-head">
         <button className="round" onClick={leave} aria-label="Quitter">✕</button>
         <h1>Étape <b>{index + 1}</b> sur {steps}</h1>
-        {/* L'assiette se remplit au fil des étapes. */}
+        {/* L'anneau autour de l'assiette se remplit au fil des étapes. */}
         <div className="filling" style={{ '--done': (index + 1) / steps } as React.CSSProperties}><Plate recipe={recipe} /></div>
       </header>
       <div className="progress" aria-hidden="true">{recipe.steps.map((s, i) => <i key={s.id} className={i <= index ? 'on' : ''} />)}</div>
       <div className="deck" data-left={Math.min(2, steps - 1 - index)}><div className="step" key={step.id} ref={ref} style={{ '--dx': side > 0 ? 1 : -1 } as React.CSSProperties}>
         <p className={step.text.length > 170 ? 'big long' : 'big'} aria-live="polite"><StepText segments={amounts.steps[index]} /></p>
+        {step.minutes ? <StepTimer id={`${recipe.id}:${step.id}`} minutes={step.minutes} label={`${recipe.title}, étape ${index + 1}`} /> : null}
         {amounts.uses[index].length > 0 && (
-          <ul className="uses" aria-label="Ingrédients de l’étape">
+          <ul className={amounts.uses[index].length > 2 ? 'uses compact' : 'uses'} aria-label="Ingrédients de l’étape">
             {amounts.uses[index].map((u, i) => {
               const key = `${step.id}:${i}`, on = used.includes(key)
               return <li key={i}><button aria-pressed={on} onClick={() => setUsed(on ? used.filter(k => k !== key) : [...used, key])}><i aria-hidden="true" /><span>{u}</span></button></li>
             })}
           </ul>
         )}
-        {step.minutes ? <StepTimer id={`${recipe.id}:${step.id}`} minutes={step.minutes} label={`${recipe.title}, étape ${index + 1}`} /> : null}
         <PhotoStrip ids={step.photos} />
         <Notes recipeId={recipe.id} stepId={step.id} notes={groupNotes(recipe, notes).byStep[step.id]} />
       </div></div>
       <nav className="cook-nav">
         {!last && <p className="next"><b>Ensuite</b> <StepText segments={amounts.steps[index + 1]} /></p>}
         <button className="round" disabled={index === 0} onClick={() => go(-1)} aria-label="Précédent">←</button>
-        <button className="go" onClick={() => { if (last) { leave(); toast('Bon appétit !') } else go(1) }}>{last ? 'Terminer' : 'Suivant'}</button>
+        <button className="go" onClick={() => {
+          if (last) {
+            void editRecipe(recipe.id, r => { r.cookedCount = (r.cookedCount ?? 0) + 1; r.lastCookedAt = Date.now() })
+            leave()
+            toast('Bon appétit !')
+          } else go(1)
+        }}>{last ? 'Terminer' : 'Suivant'}</button>
       </nav>
     </div>
   )

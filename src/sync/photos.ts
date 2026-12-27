@@ -14,7 +14,7 @@ export function toBase64(data: ArrayBuffer): string {
   return btoa(text)
 }
 
-const fromBase64 = (text: string): ArrayBuffer => Uint8Array.from(atob(text), c => c.charCodeAt(0)).buffer
+export const fromBase64 = (text: string): ArrayBuffer => Uint8Array.from(atob(text), c => c.charCodeAt(0)).buffer
 
 /** Garde la photo sur l'appareil ; elle part vers le Drive dès qu'une recette enregistrée la cite. */
 export async function storePhoto(data: ArrayBuffer, base: RecettesDb = db): Promise<string> {
@@ -82,15 +82,28 @@ async function inTurn<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
+const MAX_URLS = 80
 const urls = new Map<string, Promise<string | null>>()
 
-/** Une adresse affichable, la même pour toute la session. Un échec n'est pas retenu : la photo peut arriver plus tard. */
+/** Une adresse affichable, mise en cache avec éviction LRU. Un échec n'est pas retenu : la photo peut arriver plus tard. */
 export function photoUrl(id: string): Promise<string | null> {
   let url = urls.get(id)
-  if (!url) {
-    url = inTurn(() => loadPhoto(id)).then(data => data && URL.createObjectURL(new Blob([data], { type: 'image/jpeg' })))
+  if (url) {
+    // Rafraîchit la position LRU.
+    urls.delete(id)
     urls.set(id, url)
-    url.then(found => { if (!found) urls.delete(id) }, () => urls.delete(id))
+    return url
+  }
+  url = inTurn(() => loadPhoto(id)).then(data => data && URL.createObjectURL(new Blob([data], { type: 'image/jpeg' })))
+  urls.set(id, url)
+  url.then(found => { if (!found) urls.delete(id) }, () => urls.delete(id))
+  if (urls.size > MAX_URLS) {
+    const oldest = urls.keys().next().value
+    if (oldest !== undefined) {
+      const evicted = urls.get(oldest)
+      urls.delete(oldest)
+      evicted?.then(u => { if (u) URL.revokeObjectURL(u) }).catch(() => {})
+    }
   }
   return url
 }

@@ -14,6 +14,8 @@ import { toManger } from '../mangerExport.ts'
 import { ask, confirm, toast } from '../messages.ts'
 import { groupNotes } from '../notes.ts'
 import { duration, MAX_SERVINGS, scaled } from '../quantities.ts'
+import { formatRecipeText, shareText } from '../share.ts'
+import { addRecipeToShopping } from '../shopping.ts'
 import { tintStyle } from '../tint.ts'
 import type { Recipe } from '../types.ts'
 import { useWide } from '../useWide.ts'
@@ -47,6 +49,10 @@ function useTilt() {
   return ref
 }
 
+function sourceLabel(url: string): string {
+  try { return `${new URL(url).hostname.replace(/^www\./, '')} ↗` } catch { return url }
+}
+
 function Sheet({ recipe }: { recipe: Recipe }) {
   const navigate = useNavigate(), hero = useTilt()
   const { notes, categories } = useLibrary()
@@ -59,8 +65,32 @@ function Sheet({ recipe }: { recipe: Recipe }) {
   const count = (n: number) => { setBumping(true); change({ servings: n === recipe.servings ? null : n }) }
   const toggle = (ing: string) => change({ checked: view.checked.includes(ing) ? view.checked.filter(x => x !== ing) : [...view.checked, ing] })
 
+  useEffect(() => { document.title = `${recipe.title} · Recettes` }, [recipe.title])
+
   const known = TIMES.filter(([key]) => recipe[key])
   const total = TIMES.reduce((sum, [key]) => sum + (recipe[key] ?? 0), 0)
+
+  async function toggleFavorite() {
+    const next = !recipe.favorite
+    await editRecipe(recipe.id, r => {
+      if (next) r.favorite = true
+      else delete r.favorite
+    })
+    toast(next ? 'Ajoutée aux favoris' : 'Retirée des favoris')
+  }
+
+  async function addToShopping() {
+    const { added, skipped } = await addRecipeToShopping(recipe, servings, view.checked)
+    toast(skipped
+      ? `${added} ${added > 1 ? 'ingrédients ajoutés' : 'ingrédient ajouté'} aux courses (${skipped} déjà cochés ignorés)`
+      : `${added} ${added > 1 ? 'ingrédients ajoutés' : 'ingrédient ajouté'} aux courses`)
+  }
+
+  async function share() {
+    const result = await shareText(recipe.title, formatRecipeText(recipe, servings))
+    if (result === 'copied') toast('Recette copiée')
+    else if (result === 'failed') toast('Partage impossible sur cet appareil.')
+  }
 
   async function remove() {
     if (!await confirm('Supprimer cette recette ?', `Elle quittera le livre de toute la famille. Tu pourras la restaurer pendant ${KEPT_DAYS} jours, dans Réglages.`, 'Supprimer')) return
@@ -91,10 +121,28 @@ function Sheet({ recipe }: { recipe: Recipe }) {
   return (
     <div className="screen sheet tinted" style={tintStyle(recipe.id)}>
       <header className="hero tinted" ref={hero}>
-        <div className="bar"><Back /><Link className="ghost" to={`/modifier/${recipe.id}`} viewTransition>Modifier</Link></div>
+        <div className="bar">
+          <Back />
+          <div className="head-actions">
+            <button
+              className="ghost fav-toggle"
+              aria-pressed={!!recipe.favorite}
+              aria-label={recipe.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+              onClick={toggleFavorite}
+            >
+              {recipe.favorite ? '♥' : '♡'}
+            </button>
+            <Link className="ghost" to={`/modifier/${recipe.id}`} viewTransition>Modifier</Link>
+          </div>
+        </div>
         <Plate recipe={recipe} />
         <h1>{recipe.title}</h1>
-        <p className="meta"><span>{categories.find(c => c.id === recipe.category)?.name ?? 'Sans catégorie'}</span>{total > 0 && <span>{duration(total)} en tout</span>}</p>
+        <p className="meta">
+          <span>{categories.find(c => c.id === recipe.category)?.name ?? 'Sans catégorie'}</span>
+          {total > 0 && <span>{duration(total)} en tout</span>}
+          {(recipe.cookedCount ?? 0) > 0 && <span>Cuisinée {recipe.cookedCount} fois</span>}
+          {recipe.tags?.map(tag => <span key={tag}>#{tag}</span>)}
+        </p>
       </header>
 
       <div className="column">
@@ -155,11 +203,20 @@ function Sheet({ recipe }: { recipe: Recipe }) {
           {grouped.orphans.length > 0 && <><h3>Ancienne étape</h3><Notes recipeId={recipe.id} stepId={null} notes={grouped.orphans} readOnly /></>}
         </section>
 
-        {recipe.source && <p className="soft source">Source : {/^https?:\/\//i.test(recipe.source) ? <a href={recipe.source} target="_blank" rel="noreferrer">{recipe.source}</a> : recipe.source}</p>}
-        <button className="button plain" onClick={copyForManger}>Copier pour Manger</button>
+        {recipe.source && <p className="soft source">Source : {/^https?:\/\//i.test(recipe.source) ? <a href={recipe.source} target="_blank" rel="noreferrer">{sourceLabel(recipe.source)}</a> : recipe.source}</p>}
+        <div className="sheet-actions">
+          <button className="button plain" onClick={addToShopping}>+ Courses</button>
+          <button className="button plain" onClick={share}>Partager</button>
+          <button className="button plain" onClick={() => window.print()}>Imprimer</button>
+          <button className="button plain" onClick={copyForManger}>Copier pour Manger</button>
+        </div>
         <button className="link danger" onClick={remove}>Supprimer la recette</button>
       </div>
-      {recipe.steps.length > 0 && <Link className="fab" to={`/cuisine/${recipe.id}?p=${servings}&e=1`} state={{ sheet: true }} viewTransition>Cuisiner</Link>}
+      {recipe.steps.length > 0 && (
+        <div className="sheet-dock">
+          <Link className="button" to={`/cuisine/${recipe.id}?p=${servings}&e=1`} state={{ sheet: true }} viewTransition>Cuisiner</Link>
+        </div>
+      )}
     </div>
   )
 }

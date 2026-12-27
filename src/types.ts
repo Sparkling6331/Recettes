@@ -45,6 +45,11 @@ export interface Recipe {
   steps: Step[]
   /** La première est la couverture. */
   photos: string[]
+  favorite?: boolean
+  /** Étiquettes libres (ex. Végétarien, Rapide, Hiver). */
+  tags?: string[]
+  cookedCount?: number
+  lastCookedAt?: number
 }
 
 export interface Note { id: string; updatedAt?: number; recipeId: string; stepId: string | null; author: string; text: string; createdAt: number }

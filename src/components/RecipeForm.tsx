@@ -4,6 +4,8 @@ import { asUnit, COSTS, DIFFICULTIES, type Issue } from '../importFormat.ts'
 import { useLibrary } from '../library.ts'
 import { confirm } from '../messages.ts'
 import { duration, phrase, scaled } from '../quantities.ts'
+import { allTags } from '../search.ts'
+import { normalize } from '../text.ts'
 import type { Ingredient, Recipe, Step, Use } from '../types.ts'
 import { ChoiceField, NumberField, TextField } from './fields.tsx'
 import PhotoStrip from './PhotoStrip.tsx'
@@ -13,12 +15,14 @@ type Edit = (change: (recipe: Recipe) => Recipe) => void
 interface Props { value: Recipe; issues: Issue[]; onChange: Edit }
 
 const UNITS = ['g', 'kg', 'ml', 'cl', 'l', 'c. à s.', 'c. à c.', 'pincée', 'sachet', 'tranche', 'feuille', 'botte']
+const TAG_HINTS = ['Rapide', 'Végétarien', 'Sans gluten', 'Été', 'Hiver', 'Batch cooking']
 const minutes = (n: number | null) => (n !== null && n >= 60 ? duration(n) : 'en minutes')
 
 export default function RecipeForm({ value, issues, onChange }: Props) {
-  const { categories } = useLibrary()
+  const { categories, recipes } = useLibrary()
   const set = (fields: Partial<Recipe>) => onChange(r => ({ ...r, ...fields }))
   const preview = useMemo(() => scaled({ ...value, servings: value.servings || 1 }, value.servings || 1), [value])
+  const suggestions = useMemo(() => [...new Map([...allTags(recipes), ...TAG_HINTS].map(t => [normalize(t), t])).values()], [recipes])
   return (
     <div className="form">
       <div data-field="title"><TextField label="Titre" value={value.title} onChange={title => set({ title })} /><Problems at="title" issues={issues} /></div>
@@ -40,6 +44,7 @@ export default function RecipeForm({ value, issues, onChange }: Props) {
       </div>
       {['prep', 'cook', 'rest'].map(at => <Problems key={at} at={at} issues={issues} />)}
       <TextField label="Source" value={value.source} onChange={source => set({ source })} placeholder="Lien, livre, personne" />
+      <TagsField tags={value.tags ?? []} suggestions={suggestions} onChange={tags => set({ tags: tags.length ? tags : undefined })} />
       <div className="field"><span className="label">Photos</span><PhotoStrip ids={value.photos} cover onChange={edit => onChange(r => ({ ...r, photos: edit(r.photos) }))} /></div>
 
       <section data-field="ingredients">
@@ -191,5 +196,58 @@ function UseRow({ use, at, recipe, onChange }: { use: Use; at: { step: number; u
       </details>
       <button type="button" className="link" onClick={() => onChange(r => removeUse(r, at.step, at.use))}>Retirer de l’étape</button>
     </li>
+  )
+}
+
+function TagsField({ tags, suggestions, onChange }: { tags: string[]; suggestions: string[]; onChange: (tags: string[]) => void }) {
+  const [draft, setDraft] = useState('')
+  const has = (tag: string) => tags.some(t => normalize(t) === normalize(tag))
+
+  function add(raw: string) {
+    const clean = raw.replace(/^#+/, '').trim()
+    if (!clean || has(clean)) return
+    onChange([...tags, clean])
+  }
+
+  function submit() {
+    const parts = draft.split(',').map(s => s.replace(/^#+/, '').trim()).filter(Boolean)
+    if (!parts.length) return
+    const next = [...tags]
+    for (const p of parts) if (!next.some(t => normalize(t) === normalize(p))) next.push(p)
+    onChange(next)
+    setDraft('')
+  }
+
+  const unused = suggestions.filter(s => !has(s)).slice(0, 8)
+  return (
+    <div className="field tags-editor">
+      <label htmlFor="recipe-tags">Étiquettes</label>
+      {tags.length > 0 && (
+        <div className="tag-pills">
+          {tags.map(tag => (
+            <button key={tag} type="button" className="tag-chip on" onClick={() => onChange(tags.filter(t => t !== tag))} aria-label={`Retirer ${tag}`}>
+              #{tag} <span aria-hidden="true">×</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="tag-add">
+        <input
+          id="recipe-tags"
+          value={draft}
+          onChange={e => setDraft(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); submit() } }}
+          placeholder="Ex. Végétarien, Rapide, Hiver…"
+        />
+        <button type="button" className="button plain" onClick={submit} disabled={!draft.trim()}>Ajouter</button>
+      </div>
+      {unused.length > 0 && (
+        <div className="tag-pills" aria-label="Suggestions d’étiquettes">
+          {unused.map(s => (
+            <button key={s} type="button" className="tag-chip" onClick={() => add(s)}>+ {s}</button>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }

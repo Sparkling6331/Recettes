@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getView, setView } from '../device.ts'
+import { toast } from '../messages.ts'
 import { MAX_SERVINGS, scaled } from '../quantities.ts'
 import { over } from '../relief.ts'
+import { addRecipeToShopping } from '../shopping.ts'
 import { tintStyle } from '../tint.ts'
 import type { Recipe } from '../types.ts'
 import Plate from './Plate.tsx'
@@ -40,6 +42,10 @@ export default function Peek({ recipe, from, onClose }: { recipe: Recipe; from: 
     setServings(n)
     setView(recipe.id, { ...getView(recipe.id), servings: n === recipe.servings ? null : n })
   }
+  async function shop() {
+    const { added } = await addRecipeToShopping(recipe, servings)
+    toast(`${added} ${added > 1 ? 'ingrédients ajoutés' : 'ingrédient ajouté'} aux courses`)
+  }
 
   return (
     <dialog ref={dialog} className="peek" aria-labelledby="peek" onCancel={e => { e.preventDefault(); close() }} onClick={e => { if (e.target === dialog.current) close() }}>
@@ -57,6 +63,7 @@ export default function Peek({ recipe, from, onClose }: { recipe: Recipe; from: 
             </div>
           </div>
           <ul>{ingredients.map(({ id, amount, name }) => <li key={id}><b>{amount}</b><span>{name}</span></li>)}</ul>
+          <button className="link peek-shop" onClick={shop}>+ Ajouter aux courses</button>
           <div className="peek-actions">
             <Link className="button plain" to={`/r/${recipe.id}`} viewTransition>Voir la recette</Link>
             {recipe.steps.length > 0 && <Link className="button" to={`/cuisine/${recipe.id}?p=${servings}&e=1`} viewTransition>Cuisiner</Link>}
