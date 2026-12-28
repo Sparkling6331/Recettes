@@ -1,7 +1,7 @@
 import type { Category, Cost, Difficulty, Ingredient, Recipe, Step } from './types.ts'
 import { normalize } from './text.ts'
 
-const REQUEST = `Transforme la recette que je te donne (lien, photos ou texte, dans ce message ou le suivant) en un seul bloc JSON, sans commentaire.
+const REQUEST = `Transforme la recette que je te donne (lien, photos ou texte, dans ce message ou le suivant) en un seul bloc de code JSON valide, avec des guillemets droits ("), sans commentaire.
 
 {"format":"recettes-1","titre":"","categorie":"","personnes":4,"difficulte":"Facile","cout":"€","preparation":0,"cuisson":0,"repos":0,"source":"",
 "ingredients":[{"id":"i1","nom":"œuf","pluriel":"œufs","quantite":5,"unite":"","indivisible":true,"grammes":275,"calories":390,"proteines":34,"lipides":27,"glucides":2}],
@@ -17,6 +17,7 @@ Règles :
 - difficulte : Facile, Moyen ou Difficile. cout : €, €€ ou €€€, estimé pour une personne.
 - preparation (temps où l'on travaille), cuisson, repos, minutes : en minutes.
 - unite : g, kg, ml, cl, dl, l, c. à s., c. à c., pincée, sachet, tranche, ou "" si l'ingrédient se compte. quantite : null pour « à volonté ».
+- pluriel : le mot placé après la quantité et l'unité, comme dans « 600 g de tomates ». Pour ce qui ne se compte pas, garde le singulier : « 70 cl de rhum », « 200 g de farine ».
 - indivisible : true pour ce qui ne se coupe pas, comme les œufs.
 - grammes, calories, proteines, lipides, glucides : estimés pour toute la quantité de l'ingrédient. Si la source donne les valeurs par portion, ajuste tes estimations pour que leur total par personne y corresponde.
 - Dans texte, n'écris jamais une quantité d'ingrédient : mets {1}, {2}… qui renvoient aux usages de l'étape, dans l'ordre. L'app écrit à la place « 200 g de sucre » ou « 3 œufs ». Les durées et températures restent dans le texte.
@@ -99,9 +100,43 @@ function objectAt(text: string, start: number): string | null {
   return null
 }
 
-function extract(text: string): Raw | null {
+const QUOTE = /["“”„‟«»＂]/
+/** Ce qui suit une chaîne terminée : la fin d'un bloc, ou une virgule ou un deux-points et une autre valeur. */
+const AFTER_STRING = /^\s*(?:[}\]]|[,:]\s*(?:["“”„‟«»＂{[\d-]|null|true|false))/
+
+/**
+ * Le même objet, quand le téléphone ou l'IA a remplacé les guillemets droits par des “ ” ou des « ».
+ * Un guillemet au milieu d'une phrase reste du texte.
+ */
+function repairedAt(text: string, start: number): string | null {
+  let depth = 0, inString = false, out = ''
+  for (let i = start; i < text.length; i++) {
+    const c = text[i]
+    if (inString) {
+      if (c === '\\') out += QUOTE.test(text[++i] ?? '') ? '\\"' : c + (text[i] ?? '')
+      else if (c === '\n') out += '\\n'
+      else if (!QUOTE.test(c)) out += c
+      else if (AFTER_STRING.test(text.slice(i + 1, i + 200))) { inString = false; out = `${out.trimEnd()}"` }
+      else out += c === '"' ? '\\"' : c
+    } else if (QUOTE.test(c)) {
+      inString = true
+      out += '"'
+      // « format » : l'espace après le guillemet n'appartient pas au nom.
+      while (/\s/.test(text[i + 1] ?? '')) i++
+    } else {
+      out += /\s/.test(c) ? ' ' : c
+      if (c === '{') depth++
+      else if (c === '}' && --depth === 0) return out
+    }
+  }
+  return null
+}
+
+const extract = (text: string): Raw | null => extractWith(objectAt, text) ?? extractWith(repairedAt, text)
+
+function extractWith(read: typeof objectAt, text: string): Raw | null {
   for (let i = text.indexOf('{'); i >= 0; i = text.indexOf('{', i + 1)) {
-    const json = objectAt(text, i)
+    const json = read(text, i)
     if (!json?.includes('"titre"')) continue
     try {
       const found = findRecipe(JSON.parse(json))
@@ -118,7 +153,7 @@ const FREELY = /volonte|gout|besoin|^q\.? ?s/
 export function readReply(text: string, categories: Category[]): { recipe: Recipe; unread: Unread[]; error?: undefined } | { recipe?: undefined; error: string } {
   const raw = extract(text)
   if (!raw) {
-    return { error: text.includes('"titre"')
+    return { error: /["“”„‟«»＂]\s*titre\s*["“”„‟«»＂]/.test(text)
       ? 'La réponse est incomplète. Copie-la en entier, ou demande à l’IA de renvoyer tout le JSON.'
       : 'Aucune recette dans ce texte. Si l’IA n’a pas pu lire le lien ou la photo, colle le texte de la page dans ta demande.' }
   }
