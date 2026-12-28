@@ -181,6 +181,22 @@ test('photo à la corbeille seulement si plus aucune recette ne la cite, après 
   assert.equal(await a.db.photos.count(), 0)
 })
 
+test('une synchronisation sans nouveauté ne relit aucune photo, et retire les copies devenues inutiles', async () => {
+  const { a, b } = pair(), id = await storePhoto(bytes, a.db)
+  await a.db.recipes.add(recipe('r1', { photos: [id] })); await a.sync(); await b.sync()
+  await b.db.photos.bulkAdd([{ id, data: bytes, queued: 0 }, { id: 'inutile', data: bytes, queued: 0 }]); await b.sync()
+  assert.deepEqual(await b.db.photos.toCollection().primaryKeys(), [id])
+  let read = 0
+  const restore = [IDBIndex, IDBObjectStore].flatMap(({ prototype }) => ['get', 'getAll', 'openCursor'].map(name => {
+    const real = prototype[name]
+    prototype[name] = function (...args) { if ((this.objectStore ?? this).name === 'photos') read++; return real.apply(this, args) }
+    return () => { prototype[name] = real }
+  }))
+  try { await b.sync() } finally { restore.forEach(undo => undo()) }
+  assert.equal(b.engine.state().status, 'ok')
+  assert.equal(read, 0)
+})
+
 test('rejoindre en repartant de la base : l’appareil est vidé, la base est intacte', async () => {
   const { a, b, store } = pair()
   await a.db.recipes.add(recipe('commune')); await a.sync()

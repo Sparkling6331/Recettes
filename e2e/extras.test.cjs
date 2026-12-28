@@ -1,5 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const { execFileSync } = require('node:child_process')
 const { readFileSync } = require('node:fs')
 const { start, recipes, SCRIPT } = require('./helpers.cjs')
 
@@ -100,15 +101,20 @@ test('sauvegarde : les photos restées dans le Drive y sont, et un autre apparei
   await p.shot('sauvegarde')
   // Chromium sans écran n'a pas de feuille de partage : le fichier se télécharge.
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Enregistrer le fichier' }).click()])
-  const file = await download.path(), saved = JSON.parse(readFileSync(file, 'utf8'))
-  assert.deepEqual(saved.photos, { 'photo-du-drive': Buffer.from('image').toString('base64') })
+  const file = await download.path(), unzip = (...args) => execFileSync('unzip', args, { encoding: 'utf8' })
+  assert.match(unzip('-t', file), /No errors detected/)
+  assert.equal(unzip('-p', file, 'photos/*/photo-du-drive.jpg'), 'image')
 
   const other = await app.phone()
   await app.open(other.page, { route: '/reglages' })
   await other.page.getByRole('heading', { name: 'Sauvegarde' }).click()
-  await other.page.locator('.file-button input').setInputFiles({ name: 'sauvegarde.json', mimeType: 'application/json', buffer: readFileSync(file) })
+  await other.page.locator('.file-button input').setInputFiles({ name: 'sauvegarde.zip', mimeType: 'application/zip', buffer: readFileSync(file) })
   await other.page.getByRole('button', { name: 'Importer', exact: true }).click()
   await other.page.getByText('1 recette importée').waitFor()
+  assert.equal(await other.page.evaluate(() => new Promise(done => {
+    const open = indexedDB.open('Recettes')
+    open.onsuccess = () => { const got = open.result.transaction('photos').objectStore('photos').get('photo-du-drive'); got.onsuccess = () => done(new TextDecoder().decode(got.result.data)) }
+  })), 'image')
   assert.deepEqual([p.errors, other.errors], [[], []])
 })
 

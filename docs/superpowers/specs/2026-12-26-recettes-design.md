@@ -101,7 +101,7 @@ Un fichier `recettes-data.json` par base, fusionné ligne par ligne comme dans `
 
 Deux personnes qui modifient la même recette en même temps : la dernière modification l'emporte. Le cœur et le compteur « cuisinée » ont leur propre date (`MARKS` dans `src/sync/merge.ts`) : un simple appui n'écrase jamais une correction, et ne fait pas remonter la recette dans le tri « Récentes ».
 
-La sauvegarde (Réglages) contient toutes les photos citées ; celles qui ne sont pas sur l'appareil viennent du Drive, et l'app dit combien manquent.
+La sauvegarde (Réglages) est un ZIP : `recettes.json`, et un fichier par photo, rangé au nom de sa recette (`photos/tarte-au-citron/<id>.jpg`). Chaque photo est écrite et relue seule, pour ne pas charger tout le livre en mémoire. L'ancien format, un seul fichier JSON, reste lisible. Elle contient toutes les photos citées ; celles qui ne sont pas sur l'appareil viennent du Drive, et l'app dit combien manquent.
 
 **Corbeille** : une recette supprimée garde sa ligne, avec une date (`deletedAt`), ses notes et ses photos. Elle est visible dans Réglages pour toute la famille, qui peut la restaurer ou l'effacer. Après 30 jours, elle est effacée pour de bon, mais seulement juste après une synchronisation réussie : un appareil longtemps éteint ne doit pas effacer une recette restaurée entre-temps. Une version de l'app antérieure à 1.4.0 ignore la date et affiche encore la recette.
 
@@ -159,7 +159,7 @@ Il ne sait faire que : lire la base et son numéro de révision, l'enregistrer, 
 
 ### Photos
 
-Réduites sur l'appareil (1600 px maximum, JPEG), envoyées au script, puis gardées en cache sur chaque appareil pour l'affichage hors ligne. Une photo prise hors ligne est envoyée au retour du réseau. Aucune photo n'est accessible par lien.
+Réduites sur l'appareil (1600 px maximum, JPEG, 300 Ko visés), envoyées au script, puis gardées en cache sur chaque appareil pour l'affichage hors ligne. Une photo prise hors ligne est envoyée au retour du réseau. Aucune photo n'est accessible par lien.
 
 ### Mise à jour du script
 

@@ -122,7 +122,9 @@ export function createEngine(db: RecettesDb, getCall: () => CallScript | null, s
     }
     await db.syncMeta.put({ key: 'trash', value: failed })
     // Copies de photos retirées par un autre appareil.
-    await db.photos.where('queued').equals(0).filter(p => !cited.has(p.id)).delete()
+    // Par leurs seuls identifiants : relire chaque photo à chaque échange coûterait des dizaines de Mo.
+    const extra = (await db.photos.where('queued').equals(0).primaryKeys()).filter(id => !cited.has(id))
+    if (extra.length) await db.photos.bulkDelete(extra)
   }
 
   async function exchange(call: CallScript): Promise<void> {

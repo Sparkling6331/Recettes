@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { backupFile, exportBackup, importBackup, missingPhotos, parseBackup } from '../backup.ts'
+import { exportBackup, importBackup, openBackup, type Exported } from '../backup.ts'
 import Back from '../components/Back.tsx'
 import Bin from '../components/Bin.tsx'
 import Categories from '../components/Categories.tsx'
@@ -74,7 +74,7 @@ export default function Settings() {
 
 function BackupCard() {
   const [busy, setBusy] = useState('')
-  const [ready, setReady] = useState<{ file: File; recipes: number; photos: number; missing: number } | null>(null)
+  const [ready, setReady] = useState<Exported | null>(null)
   const [error, setError] = useState('')
 
   /** Deux appuis : les photos peuvent venir du Drive, et le téléphone n'accepte d'enregistrer un fichier que juste après un appui. */
@@ -82,9 +82,7 @@ function BackupCard() {
     setBusy('Préparation…')
     setError('')
     try {
-      const backup = await exportBackup(undefined, (done, total) => setBusy(`Préparation… ${done} ${total > 1 ? 'photos' : 'photo'} sur ${total}`))
-      const recipes = backup.recipes.filter(r => r.deletedAt === undefined).length
-      setReady({ file: backupFile(backup), recipes, photos: Object.keys(backup.photos).length, missing: missingPhotos(backup) })
+      setReady(await exportBackup(undefined, (done, total) => setBusy(`Préparation… ${done} ${total > 1 ? 'photos' : 'photo'} sur ${total}`)))
     } catch { setError('Impossible de créer la sauvegarde.') } finally { setBusy('') }
   }
 
@@ -97,7 +95,7 @@ function BackupCard() {
     setBusy('Import…')
     setError('')
     try {
-      const parsed = parseBackup(await file.text())
+      const parsed = await openBackup(file)
       const active = parsed.recipes.filter(r => r.deletedAt === undefined).length
       if (!await confirm(
         'Importer cette sauvegarde ?',
@@ -112,7 +110,7 @@ function BackupCard() {
   return (
     <details className="card">
       <summary><h2>Sauvegarde</h2></summary>
-      <p className="soft">Exporte une copie complète de ton livre (recettes, notes, catégories et photos) sur cet appareil, ou restaure un fichier existant.</p>
+      <p className="soft">Exporte une copie complète de ton livre dans un fichier ZIP : les recettes, les notes, les catégories, et chaque photo rangée au nom de sa recette. Ou restaure un fichier existant.</p>
       {ready ? <>
         <p>{ready.recipes} {ready.recipes > 1 ? 'recettes' : 'recette'} et {ready.photos} {ready.photos > 1 ? 'photos' : 'photo'}.</p>
         {ready.missing > 0 && <p className="bad" role="alert">{ready.missing > 1 ? `${ready.missing} photos n’ont pas pu être récupérées` : 'Une photo n’a pas pu être récupérée'} du Drive. Pour une copie complète, vérifie la connexion et recommence.</p>}
@@ -121,7 +119,7 @@ function BackupCard() {
       </> : <button className="button plain" onClick={prepare} disabled={!!busy}>{busy || 'Préparer une sauvegarde'}</button>}
       <label className="button plain file-button">
         Importer une sauvegarde
-        <input type="file" accept="application/json,.json" disabled={!!busy} onChange={e => { void restoreFile(e.target.files?.[0]); e.target.value = '' }} />
+        <input type="file" accept=".zip,application/zip,.json,application/json" disabled={!!busy} onChange={e => { void restoreFile(e.target.files?.[0]); e.target.value = '' }} />
       </label>
       {error && <p className="bad" role="alert">{error}</p>}
     </details>
