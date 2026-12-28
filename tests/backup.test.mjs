@@ -2,12 +2,16 @@ import 'fake-indexeddb/auto'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { exportBackup, importBackup, missingPhotos, parseBackup } from '../src/backup.ts'
+import { exportBackup, importBackup, openBackup } from '../src/backup.ts'
 import { openDb } from '../src/db.ts'
 import { check } from '../src/importFormat.ts'
 import { addStarterRecipes, starterRecipes } from '../src/starterRecipes.ts'
+import { createZip, openZip } from '../src/zip.ts'
 
 const fixtures = JSON.parse(readFileSync(new URL('./fixtures/recipes.json', import.meta.url)))
+const json = value => new Blob([typeof value === 'string' ? value : JSON.stringify(value)])
+const paths = async file => [...(await openZip(file)).keys()]
+const raw = values => new Uint8Array(values).buffer
 
 test('exporter puis restaurer une sauvegarde retrouve recettes, notes, catégories et photos citées', async () => {
   const source = openDb('backup-src')
@@ -21,11 +25,11 @@ test('exporter puis restaurer une sauvegarde retrouve recettes, notes, catégori
   ])
 
   const exported = await exportBackup(source)
-  assert.equal(exported.app, 'recettes-backup')
-  assert.equal(exported.version, 1)
-  assert.deepEqual(Object.keys(exported.photos), ['photo-1'])
+  assert.match(exported.file.name, /^recettes-sauvegarde-.*\.zip$/)
+  const folder = fixtures[0].title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')
+  assert.deepEqual(await paths(exported.file), ['recettes.json', `photos/${folder}/photo-1.jpg`], 'une photo, un fichier, au nom de sa recette')
 
-  const parsed = parseBackup(JSON.stringify(exported))
+  const parsed = await openBackup(exported.file)
   const target = openDb('backup-dst')
   const summary = await importBackup(parsed, target)
   assert.deepEqual(summary, { recipes: 1, notes: 1, categories: 1, photos: 1 })
@@ -38,7 +42,7 @@ test('exporter puis restaurer une sauvegarde retrouve recettes, notes, catégori
 test('importer une sauvegarde ne remplace pas une recette locale plus récente', async () => {
   const db = openDb('backup-merge')
   await db.recipes.add({ ...fixtures[0], title: 'Version récente', updatedAt: 500 })
-  const old = parseBackup(JSON.stringify({
+  const old = await openBackup(json({
     app: 'recettes-backup', version: 1, exportedAt: '2026-12-27T00:00:00Z',
     recipes: [{ ...fixtures[0], title: 'Ancienne version', updatedAt: 100 }, { ...fixtures[1], updatedAt: 200 }],
     notes: [], categories: [], photos: {},
@@ -49,10 +53,40 @@ test('importer une sauvegarde ne remplace pas une recette locale plus récente',
   assert.equal((await db.recipes.get(fixtures[1].id))?.title, fixtures[1].title)
 })
 
-test('parseBackup rejette les fichiers invalides', () => {
-  assert.throws(() => parseBackup('pas du json'), /valide/)
-  assert.throws(() => parseBackup(JSON.stringify({ app: 'autre', version: 1 })), /non reconnu/)
-  assert.throws(() => parseBackup(JSON.stringify({ app: 'recettes-backup', version: 1, recipes: null })), /incomplète/)
+test('les anciennes sauvegardes, en un seul fichier JSON, se relisent', async () => {
+  const db = openDb('backup-old')
+  const old = await openBackup(json({ app: 'recettes-backup', version: 1, exportedAt: '', recipes: [{ ...fixtures[0], photos: ['p1'] }], notes: [], categories: [], photos: { p1: btoa('image'), abimee: '%%' } }))
+  assert.deepEqual(await importBackup(old, db), { recipes: 1, notes: 0, categories: 0, photos: 1 })
+  assert.equal(new TextDecoder().decode((await db.photos.get('p1')).data), 'image')
+})
+
+test('une photo n’est lue qu’à son tour, et pas si elle est déjà là', async () => {
+  const db = openDb('backup-lazy'), read = []
+  await db.photos.add({ id: 'ici', data: raw([1]), queued: 0 })
+  const photo = id => [id, async () => { read.push(id); if (id === 'abimee') throw new Error(); return raw([2]) }]
+  const done = await importBackup({ recipes: [], notes: [], categories: [], photos: new Map(['ici', 'abimee', 'neuve'].map(photo)) }, db)
+  assert.deepEqual([read, done.photos, (await db.photos.get('ici')).queued], [['abimee', 'neuve'], 1, 0])
+})
+
+test('ZIP refait à la main : dossier en plus, copies de macOS', async () => {
+  const zip = createZip(), text = new TextEncoder().encode(JSON.stringify({ app: 'recettes-backup', version: 2, recipes: [], notes: [], categories: [] })).buffer
+  zip.add('__MACOSX/sauvegarde/._recettes.json', raw([0]))
+  zip.add('sauvegarde/', raw([]))
+  zip.add('sauvegarde/recettes.json', text)
+  zip.add('sauvegarde/photos/été/p1.jpg', raw([5]))
+  const backup = await openBackup(zip.file('x.zip'))
+  assert.deepEqual([...backup.photos.keys()], ['p1'])
+  assert.deepEqual(new Uint8Array(await backup.photos.get('p1')()), new Uint8Array([5]))
+})
+
+test('fichiers invalides : message utile', async () => {
+  await assert.rejects(openBackup(json('pas du json')), /valide/)
+  await assert.rejects(openBackup(json({ app: 'autre', version: 1 })), /non reconnu/)
+  await assert.rejects(openBackup(json({ app: 'recettes-backup', version: 1, recipes: null })), /incomplète/)
+  const other = createZip()
+  other.add('photo.jpg', raw([1]))
+  await assert.rejects(openBackup(other.file('x.zip')), /valide/)
+  await assert.rejects(openBackup(other.file('x.zip').slice(0, 40)), /incomplète/)
 })
 
 test('les 3 recettes d’exemple sont complètes, valides et ajoutables à une base vide', async () => {
@@ -70,8 +104,8 @@ test('la sauvegarde va chercher dans le Drive les photos absentes de l’apparei
   await db.photos.add({ id: 'ici', data: img, queued: 0 })
   const steps = []
   const backup = await exportBackup(db, (done, total) => steps.push(`${done}/${total}`), async id => (id === 'drive' ? img : null))
-  assert.deepEqual(Object.keys(backup.photos).sort(), ['drive', 'ici'])
-  assert.equal(missingPhotos(backup), 1)
+  assert.deepEqual((await paths(backup.file)).map(p => p.split('/').pop()).sort(), ['drive.jpg', 'ici.jpg', 'recettes.json'])
+  assert.deepEqual([backup.photos, backup.missing], [2, 1])
   assert.deepEqual(steps, ['1/3', '2/3', '3/3'])
 })
 
@@ -80,14 +114,14 @@ test('Drive injoignable : la sauvegarde n’essaie pas chaque photo', async () =
   await db.recipes.add({ ...fixtures[0], photos: Array.from({ length: 50 }, (_, i) => `p${i}`), steps: [] })
   let tries = 0
   const backup = await exportBackup(db, undefined, async () => { tries++; throw new Error('réseau') })
-  assert.equal(missingPhotos(backup), 50)
+  assert.equal(backup.missing, 50)
   assert.ok(tries < 10, `${tries} essais`)
 })
 
 test('restaurer une recette supprimée pour de bon : elle est plus récente que sa suppression', async () => {
   const db = openDb('backup-revive')
   await db.syncMeta.put({ key: 'deleted', value: { recipes: { [fixtures[0].id]: 500 }, notes: {}, categories: {} } })
-  await importBackup({ app: 'recettes-backup', version: 1, exportedAt: '', recipes: [{ ...fixtures[0], updatedAt: 100 }], notes: [], categories: [], photos: {} }, db)
+  await importBackup({ recipes: [{ ...fixtures[0], updatedAt: 100 }], notes: [], categories: [], photos: new Map() }, db)
   assert.equal((await db.recipes.get(fixtures[0].id)).updatedAt, 501)
 })
 

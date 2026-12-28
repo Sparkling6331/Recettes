@@ -4,7 +4,7 @@ import { getLink } from './invitation.ts'
 
 export type CallScript = <T = object>(action: string, fields?: object) => Promise<T>
 
-const MAX_SIDE = 1600
+const MAX_SIDE = 1600, MAX_BYTES = 300_000
 
 export function toBase64(data: ArrayBuffer): string {
   const bytes = new Uint8Array(data)
@@ -43,7 +43,7 @@ export function currentCall(): CallScript | null {
   return link && ((action, fields) => call(link, action, fields))
 }
 
-/** Réduit la photo à 1600 px, en JPEG. */
+/** Réduit la photo à 1600 px, en JPEG, et vise 300 Ko : une image très détaillée est un peu plus compressée. */
 async function shrink(file: Blob): Promise<ArrayBuffer> {
   const url = URL.createObjectURL(file)
   try {
@@ -59,9 +59,13 @@ async function shrink(file: Blob): Promise<ArrayBuffer> {
     g.fillStyle = '#fff'
     g.fillRect(0, 0, canvas.width, canvas.height)
     g.drawImage(image, 0, 0, canvas.width, canvas.height)
-    const blob = await new Promise<Blob | null>(done => canvas.toBlob(done, 'image/jpeg', 0.8))
-    if (!blob) throw new Error()
-    return await blob.arrayBuffer()
+    let blob: Blob | null = null
+    for (const quality of [0.8, 0.7, 0.6, 0.5]) {
+      blob = await new Promise<Blob | null>(done => canvas.toBlob(done, 'image/jpeg', quality))
+      if (!blob) throw new Error()
+      if (blob.size <= MAX_BYTES) break
+    }
+    return await blob!.arrayBuffer()
   } catch {
     throw new Error('Cette image est illisible. Essaie avec une autre photo.')
   } finally { URL.revokeObjectURL(url) }
