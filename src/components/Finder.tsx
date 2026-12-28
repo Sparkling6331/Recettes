@@ -34,28 +34,30 @@ export default function Finder({ filter, change, found, current }: ReturnType<ty
         <Link className="alert" to="/reglages" viewTransition>{sync.status === 'unreachable' ? 'Tes changements ne partent pas : le script Google ne répond pas.' : sync.message}</Link>
       )}
       {recipes.length > 0 && <>
-        <div className="search-row">
-          <div className="search">
-            <input id="search-recipes" name="q" ref={field} type="search" value={filter.query} onChange={e => change({ query: e.target.value })} aria-label="Rechercher" placeholder="Recette, ingrédient ou tag" enterKeyHint="search" />
-            {filter.query && (
-              <button aria-label="Effacer la recherche" onClick={() => { change({ query: '' }); field.current?.focus() }}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" /><path d="m8 8 8 8m0-8-8 8" /></svg>
-              </button>
-            )}
+        <div className="filters">
+          <div className="search-row">
+            <div className="search">
+              <input id="search-recipes" name="q" ref={field} type="search" value={filter.query} onChange={e => change({ query: e.target.value })} aria-label="Rechercher" placeholder="Recette, ingrédient ou tag" enterKeyHint="search" />
+              {filter.query && (
+                <button aria-label="Effacer la recherche" onClick={() => { change({ query: '' }); field.current?.focus() }}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" /><path d="m8 8 8 8m0-8-8 8" /></svg>
+                </button>
+              )}
+            </div>
+            <select id="sort-recipes" name="sort" className="sort-select" aria-label="Trier les recettes" value={filter.sort} onChange={e => change({ sort: e.target.value as SortBy })}>
+              <option value="alpha">A–Z</option>
+              <option value="recent">Récentes</option>
+              <option value="fast">Rapides</option>
+              <option value="cooked">Cuisinées</option>
+            </select>
           </div>
-          <select id="sort-recipes" name="sort" className="sort-select" aria-label="Trier les recettes" value={filter.sort} onChange={e => change({ sort: e.target.value as SortBy })}>
-            <option value="alpha">A–Z</option>
-            <option value="recent">Récentes</option>
-            <option value="fast">Rapides</option>
-            <option value="cooked">Cuisinées</option>
-          </select>
-        </div>
-        <div className="chips" role="group" aria-label="Filtres et catégories">
-          <button aria-pressed={allActive} onClick={() => change({ category: null, favorites: false, quick: false, tag: null })}>Toutes</button>
-          {hasFavs && <button aria-pressed={filter.favorites} onClick={() => change({ favorites: !filter.favorites })}>♥ Favoris</button>}
-          <button aria-pressed={filter.quick} onClick={() => change({ quick: !filter.quick })}>≤ 30 min</button>
-          {used.map(c => <button key={c.id} aria-pressed={filter.category === c.id} onClick={() => change({ category: filter.category === c.id ? null : c.id })}>{c.name}</button>)}
-          {tags.map(t => <button key={t} aria-pressed={filter.tag === t} onClick={() => change({ tag: filter.tag === t ? null : t })}>#{t}</button>)}
+          <div className="chips" role="group" aria-label="Filtres et catégories">
+            <button aria-pressed={allActive} onClick={() => change({ category: null, favorites: false, quick: false, tag: null })}>Toutes</button>
+            {hasFavs && <button aria-pressed={filter.favorites} onClick={() => change({ favorites: !filter.favorites })}>♥ Favoris</button>}
+            <button aria-pressed={filter.quick} onClick={() => change({ quick: !filter.quick })}>≤ 30 min</button>
+            {used.map(c => <button key={c.id} aria-pressed={filter.category === c.id} onClick={() => change({ category: filter.category === c.id ? null : c.id })}>{c.name}</button>)}
+            {tags.map(t => <button key={t} aria-pressed={filter.tag === t} onClick={() => change({ tag: filter.tag === t ? null : t })}>#{t}</button>)}
+          </div>
         </div>
         {wide && <Titles found={found} current={current} />}
       </>}

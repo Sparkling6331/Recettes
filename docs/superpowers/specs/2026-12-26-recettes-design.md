@@ -119,6 +119,12 @@ La sauvegarde (Réglages) est un ZIP : `recettes.json`, et un fichier par photo,
 - Plusieurs mots : la recette doit tous les contenir (« tomate courgette »).
 - La carte indique les ingrédients trouvés. La recherche se combine avec le filtre de catégorie.
 
+## Défilement
+
+- Accueil en portrait (table) : la recherche, le tri et les filtres restent en haut. Un nouveau filtre ramène au premier résultat.
+- Accueil et fiche en paysage : le volet de gauche est fixe.
+- Fiche sur deux colonnes : les ingrédients restent à côté des étapes s'ils tiennent dans la hauteur ; sinon ils défilent avec la page.
+
 ## Import
 
 1. **Copier la demande** : l'app copie un texte qui décrit le format attendu, les catégories existantes et les règles.

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Back from '../components/Back.tsx'
 import Finder from '../components/Finder.tsx'
@@ -49,12 +49,30 @@ function useTilt() {
   return ref
 }
 
+/** Les hauteurs dont le style a besoin pour savoir si la colonne des ingrédients tient dans l'écran. */
+function useAside() {
+  const aside = useRef<HTMLDivElement>(null), list = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const column = aside.current!, section = list.current!
+    const measure = () => {
+      column.style.setProperty('--column', `${column.offsetHeight}px`)
+      column.style.setProperty('--list', `${section.offsetHeight}px`)
+    }
+    measure()
+    const watch = new ResizeObserver(measure)
+    watch.observe(column)
+    watch.observe(section)
+    return () => watch.disconnect()
+  }, [])
+  return { aside, list }
+}
+
 function sourceLabel(url: string): string {
   try { return `${new URL(url).hostname.replace(/^www\./, '')} ↗` } catch { return url }
 }
 
 function Sheet({ recipe }: { recipe: Recipe }) {
-  const navigate = useNavigate(), hero = useTilt()
+  const navigate = useNavigate(), hero = useTilt(), { aside, list } = useAside()
   const { notes, categories } = useLibrary()
   const [view, keep] = useState<View>(() => getView(recipe.id))
   const [bumping, setBumping] = useState(false)
@@ -142,7 +160,7 @@ function Sheet({ recipe }: { recipe: Recipe }) {
         </p>
       </header>
 
-      <div className="column">
+      <div className="column aside" ref={aside}>
         <dl className="facts">
           <div><dt>En action</dt><dd>{recipe.prep === null ? <Missing /> : duration(recipe.prep)}</dd></div>
           <div><dt>Difficulté</dt><dd>{recipe.difficulty ?? <Missing />}</dd></div>
@@ -157,7 +175,7 @@ function Sheet({ recipe }: { recipe: Recipe }) {
 
         <PhotoStrip ids={recipe.photos} cover onChange={edit => editRecipe(recipe.id, r => { r.photos = edit(r.photos) })} />
 
-        <section>
+        <section ref={list}>
           <div className="bar">
             <h2>Ingrédients</h2>
             <div className="pax" role="group" aria-label="Nombre de personnes">

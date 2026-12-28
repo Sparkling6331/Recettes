@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Finder from '../components/Finder.tsx'
 import Peek from '../components/Peek.tsx'
@@ -20,6 +20,17 @@ export default function Home() {
 
   useEffect(() => { document.title = 'Recettes' }, [])
 
+  // Un autre filtre, choisi au milieu de la liste : les résultats se lisent depuis le premier.
+  const results = useRef<HTMLDivElement>(null), shown = useRef(filter)
+  useLayoutEffect(() => {
+    if (shown.current === filter) return
+    shown.current = filter
+    const bar = document.querySelector('.filters')?.getBoundingClientRect().bottom ?? 0
+    // En portrait, le conteneur lui-même n'a pas de boîte : on part de son contenu.
+    const start = (results.current?.firstElementChild?.getBoundingClientRect().top ?? 0) + scrollY - bar
+    if (scrollY > start) scrollTo(0, start)
+  }, [filter])
+
   // Le présentoir tient dans l’écran : c’est lui qui se balaie, pas la page.
   const fit = look !== 'table' && recipes.length > 0
 
@@ -36,7 +47,7 @@ export default function Home() {
   return (
     <div className={fit ? 'screen home split fit' : 'screen home split'}>
       <Finder {...filtering} />
-      <div className="shelf">
+      <div className="shelf" ref={results}>
         {recipes.length ? <>
           {found.length
             ? look === 'table' ? <Table {...shelf} /> : <Rail key={railKey} name={railKey} fashion={look === 'fashion'} {...shelf} />
