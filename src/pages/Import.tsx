@@ -5,7 +5,7 @@ import RecipeForm from '../components/RecipeForm.tsx'
 import SaveBar, { IssueList } from '../components/SaveBar.tsx'
 import { db } from '../db.ts'
 import { carryPhotos, replaceRecipe } from '../edit.ts'
-import { buildFixRequest, buildRequest, check, readReply, writeReply, type Issue, type Unread } from '../importFormat.ts'
+import { buildFixRequest, buildRequest, check, readReply, writeReply, type Glasses, type Issue, type Unread } from '../importFormat.ts'
 import { useLibrary } from '../library.ts'
 import { ask, confirm, toast } from '../messages.ts'
 import { normalize } from '../text.ts'
@@ -13,7 +13,7 @@ import type { Recipe } from '../types.ts'
 import { useDraft } from '../useDraft.ts'
 
 /** `touched` : corrigée à la main depuis la lecture ou la dernière demande de correction. */
-interface Draft { text: string; recipe: Recipe | null; unread: Unread[]; touched: boolean }
+interface Draft { text: string; recipe: Recipe | null; unread: Unread[]; glasses?: Glasses | null; touched: boolean }
 
 export default function ImportPage() {
   const navigate = useNavigate(), { recipes, categories } = useLibrary()
@@ -42,7 +42,7 @@ export default function ImportPage() {
     setError(reply.error ?? '')
     if (reply.recipe && recipe && value?.touched
       && !await confirm('Remplacer la recette ci-dessous ?', 'Tes corrections à la main seront perdues. Les photos restent.', 'Remplacer')) return
-    change(d => (reply.recipe ? { text, recipe: d.recipe ? carryPhotos(d.recipe, reply.recipe) : reply.recipe, unread: reply.unread, touched: false } : { ...d, text }))
+    change(d => (reply.recipe ? { text, recipe: d.recipe ? carryPhotos(d.recipe, reply.recipe) : reply.recipe, unread: reply.unread, glasses: reply.glasses, touched: false } : { ...d, text }))
   }
 
   async function paste() {
@@ -105,6 +105,7 @@ export default function ImportPage() {
         <section className="card" aria-live="polite">
           <h2>4. Vérifie</h2>
           <p>{recipe.ingredients.length} ingrédients et {recipe.steps.length} étapes lus.{!issues.length && ' Rien ne manque.'}</p>
+          {value.glasses?.count === recipe.servings && <p className="soft">Nombre de personnes calculé d’après le volume : {value.glasses.count} {value.glasses.count > 1 ? 'verres' : 'verre'} de {value.glasses.cl} cl environ. Change-le ci-dessous si tes verres sont différents.</p>}
           <IssueList issues={issues} />
           {issues.length > 0 && <>
             <p className="soft">Corrige ci-dessous, ou demande à l’IA. Seuls les points en rouge empêchent d’enregistrer.</p>

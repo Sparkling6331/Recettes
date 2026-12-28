@@ -1,4 +1,5 @@
 import type { Category, Cost, Difficulty, Ingredient, Recipe, Step } from './types.ts'
+import { MAX_SERVINGS } from './quantities.ts'
 import { normalize } from './text.ts'
 
 const REQUEST = `Transforme la recette que je te donne (lien, photos ou texte, dans ce message ou le suivant) en un seul bloc de code JSON valide, avec des guillemets droits ("), sans commentaire.
@@ -12,7 +13,7 @@ Règles :
 - N'invente rien : si une information manque et ne s'estime pas, mets null. Si tu ne peux pas lire le lien ou la photo, dis-le au lieu de répondre en JSON.
 - Plusieurs photos ou textes montrent une seule et même recette : lis tout avant de répondre. Ignore les publicités, les menus et les boutons.
 - Recopie quantités, durées et températures exactement comme dans la source. Avant de répondre, relis-la : aucun ingrédient ni aucune étape ne doit manquer.
-- personnes : si le nombre n'est pas indiqué, divise le coût de la recette par le coût d'une portion, ou le poids total par le poids d'une portion. Sinon, mets null.
+- personnes : si le nombre n'est pas indiqué, divise le coût de la recette par le coût d'une portion, ou le poids total par le poids d'une portion. Sinon, mets null. Pour une boisson ou un cocktail sans nombre indiqué, mets toujours null : l'app compte les verres.
 - categorie : une seule parmi {CATEGORIES}.
 - difficulte : Facile, Moyen ou Difficile. cout : €, €€ ou €€€, estimé pour une personne.
 - preparation (temps où l'on travaille), cuisson, repos, minutes : en minutes.
@@ -146,11 +147,26 @@ function extractWith(read: typeof objectAt, text: string): Raw | null {
   return null
 }
 
+// ---------- Boissons ----------
+
+const DRINK = /\b(boissons?|cocktails?|mocktails?|punchs?|sangrias?)\b/
+const GLASS = 150
+const MILLILITRES: Record<string, number> = { ml: 1, cl: 10, dl: 100, l: 1000, 'c. à s.': 15, 'c. à c.': 5, bouteille: 750 }
+
+/** Les verres qu'on remplit, pour qui n'a pas donné de nombre de personnes : le volume total divisé par 15 cl. `cl` : la part de chacun. */
+export interface Glasses { count: number; cl: number }
+function countGlasses(ingredients: Ingredient[]): Glasses | null {
+  const total = ingredients.reduce((sum, i) => sum + (i.qty ?? 0) * (MILLILITRES[i.unit] ?? 0), 0)
+  if (!total) return null
+  const count = Math.min(MAX_SERVINGS, Math.max(1, Math.round(total / GLASS)))
+  return { count, cl: Math.round(total / count / 10) }
+}
+
 /** Une quantité que l'app n'a pas su lire : `said` est ce que disait la réponse. */
 export interface Unread { ing: string; said: string }
 const FREELY = /volonte|gout|besoin|^q\.? ?s/
 
-export function readReply(text: string, categories: Category[]): { recipe: Recipe; unread: Unread[]; error?: undefined } | { recipe?: undefined; error: string } {
+export function readReply(text: string, categories: Category[]): { recipe: Recipe; unread: Unread[]; glasses: Glasses | null; error?: undefined } | { recipe?: undefined; error: string } {
   const raw = extract(text)
   if (!raw) {
     return { error: /["“”„‟«»＂]\s*titre\s*["“”„‟«»＂]/.test(text)
@@ -187,11 +203,14 @@ export function readReply(text: string, categories: Category[]): { recipe: Recip
   const rawTags = asList(raw.tags ?? raw.etiquettes).map(asText).filter(Boolean)
   const tags = [...new Map(rawTags.map(t => [normalize(t), t])).values()]
 
-  return { unread, recipe: {
+  const said = Math.round(asNumber(raw.personnes) ?? 0)
+  const glasses = !said && DRINK.test(normalize(`${asText(raw.categorie)} ${asText(raw.titre)}`)) ? countGlasses(ingredients) : null
+
+  return { unread, glasses, recipe: {
     id: crypto.randomUUID(),
     title: asText(raw.titre),
     category: findCategory(asText(raw.categorie), categories),
-    servings: Math.round(asNumber(raw.personnes) ?? 0),
+    servings: glasses?.count ?? said,
     difficulty: oneOf(raw.difficulte, DIFFICULTIES), cost: oneOf(raw.cout, COSTS),
     prep: asNumber(raw.preparation), cook: asNumber(raw.cuisson), rest: asNumber(raw.repos),
     source: asText(raw.source), ingredients, steps, photos: [],
