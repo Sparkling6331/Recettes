@@ -81,6 +81,22 @@ test('boisson sans nombre de personnes : l’app compte les verres de 15 cl', ()
   assert.deepEqual(glasses([[100, 'g']]), [0, undefined], 'aucun volume : à compléter')
 })
 
+test('boisson froide sans étape : l’app en écrit une', () => {
+  const drink = (list, other) => readReply(JSON.stringify({ titre: 'Essai', categorie: 'Boissons', personnes: 4, cuisson: 0, ingredients: list.map(([nom, quantite, unite], n) => ({ id: `i${n}`, nom, quantite, unite })), etapes: [], ...other }), cats)
+  const list = [['menthe', null, ''], ['eau', 1, 'l'], ['sirop', 5, 'cl'], ['citron', 2, '']]
+  const said = r => scaled(r.recipe, r.recipe.servings).steps[0]?.map(s => s.qty ?? s).join('')
+  const r = drink(list)
+  assert.equal(said(r), 'Verse 1 l d’eau et 5 cl de sirop dans un grand récipient. Ajoute aussi : menthe et 2 citron. Mélange.')
+  assert.equal(r.mixed, r.recipe.steps[0].text)
+  assert.deepEqual(blocks(r.recipe).filter(f => f !== 'category'), [])
+  assert.equal(said(drink([['jus', 15, 'cl']], { personnes: null })), 'Verse 15 cl de jus dans un grand verre. Mélange.')
+  assert.equal(said(drink(list, { etapes: [{ texte: '', usages: [] }] })), said(r), 'une étape vide ne compte pas')
+  const own = drink(list, { etapes: [{ texte: 'Secoue.', usages: [] }] })
+  assert.deepEqual([own.mixed, own.recipe.steps.map(s => s.text)], [null, ['Secoue.']], 'les étapes de la source sont gardées')
+  for (const other of [{ cuisson: 10 }, { categorie: 'Entrées', titre: 'Soupe' }]) assert.deepEqual([drink(list, other).mixed, blocks(drink(list, other).recipe).includes('steps')], [null, true])
+  assert.equal(drink([['menthe', null, '']]).mixed, null)
+})
+
 test('nombres approximatifs acceptés', () => {
   const r = read(r => { r.personnes = '6'; r.ingredients[0].quantite = '0,5'; r.ingredients[1].quantite = '1 1/2'; r.etapes[1].usages[1].part = '1/2'; r.etapes[3].usages[1].part = '50 %' })
   assert.equal(r.servings, 6)

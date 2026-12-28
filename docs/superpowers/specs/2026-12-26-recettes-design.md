@@ -127,6 +127,8 @@ La sauvegarde (Réglages) contient toutes les photos citées ; celles qui ne son
 
 Boisson sans nombre de personnes : l'app compte les verres, soit le volume total des liquides divisé par 15 cl, et le dit. Un nombre donné par la source est gardé.
 
+Boisson froide sans étape : l'app en écrit une (« Verse… dans un grand récipient. Ajoute aussi : … Mélange. ») et le dit. Une boisson avec un temps de cuisson, ou tout autre plat, reste à compléter.
+
 Règles demandées à l'IA : toutes les quantités dans les emplacements et jamais en dur dans le texte ; macros et grammes estimés par ingrédient ; coût estimé ; en cas d'information introuvable, champ vide plutôt qu'inventé ; plusieurs photos lues comme une seule recette ; estimations calées sur les valeurs nutritionnelles de la source quand elle en donne.
 
 Contrôles avant enregistrement :
