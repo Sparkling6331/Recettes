@@ -47,6 +47,27 @@ test('JSON seul, dans un bloc de code ou entouré de texte', () => {
 test('accolades et guillemets dans le texte d’une étape', () =>
   assert.equal(read(r => { r.etapes[0].texte = 'Fais un "puits" } puis {1}.' }).steps[0].text, 'Fais un "puits" } puis {1}.'))
 
+test('guillemets typographiques : lus comme des guillemets droits', () => {
+  const json = JSON.stringify(JSON.parse(reply(r => { r.etapes[0].texte = 'Fais un puits, puis {1}.' })), null, 2)
+  // Un sur deux ouvre, l'autre ferme, comme le fait le clavier du téléphone.
+  const curl = (text, open, close) => { let n = 0; return text.replace(/"/g, () => (n++ % 2 ? close : open)) }
+  const whole = readReply(json, cats).recipe
+  const plain = r => JSON.stringify([r.title, r.category, r.servings, r.source, r.ingredients.map(i => ({ ...i, id: 0 })), r.steps.map(s => [s.text, s.minutes, s.uses.map(u => u.share)])])
+  for (const [open, close] of [['“', '”'], ['”', '”'], ['„', '“'], ['«\u00a0', '\u00a0»'], ['« ', ' »'], ['"', '”']]) {
+    for (const text of [curl(json, open, close), `Voici “ta recette” {prête} :\n${curl(json, open, close)}\nBon appétit “chef” !`]) {
+      assert.equal(plain(readReply(text, cats).recipe), plain(whole), `${open} ${close}`)
+    }
+  }
+})
+
+test('guillemets typographiques : ceux du texte y restent', () => {
+  const step = text => readReply(`{“titre”: “Essai”, “etapes”: [{“texte”: “${text}”, “minutes”: null}]}`, cats).recipe.steps[0].text
+  assert.equal(step('Fais un “puits”, puis verse.'), 'Fais un “puits”, puis verse.')
+  assert.equal(step('Fais un \\”puits\\” au centre.'), 'Fais un "puits" au centre.')
+  assert.equal(step('Fais un « puits » au centre.'), 'Fais un « puits » au centre.')
+  assert.equal(step('Première ligne\nseconde'), 'Première ligne\nseconde')
+})
+
 test('nombres approximatifs acceptés', () => {
   const r = read(r => { r.personnes = '6'; r.ingredients[0].quantite = '0,5'; r.ingredients[1].quantite = '1 1/2'; r.etapes[1].usages[1].part = '1/2'; r.etapes[3].usages[1].part = '50 %' })
   assert.equal(r.servings, 6)
@@ -111,6 +132,7 @@ test('réponse illisible : message utile', () => {
   assert.match(readReply('Je ne peux pas ouvrir ce lien.', cats).error, /colle le texte de la page/)
   assert.match(readReply('', cats).error, /colle le texte de la page/)
   assert.match(readReply(reply().slice(0, 900), cats).error, /incomplète/)
+  assert.match(readReply(reply().slice(0, 900).replaceAll('"', '”'), cats).error, /incomplète/)
 })
 
 test('catégorie retrouvée sans accent ni majuscule, sinon à choisir', () => {
