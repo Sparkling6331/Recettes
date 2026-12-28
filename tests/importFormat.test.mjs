@@ -68,6 +68,19 @@ test('guillemets typographiques : ceux du texte y restent', () => {
   assert.equal(step('Première ligne\nseconde'), 'Première ligne\nseconde')
 })
 
+test('boisson sans nombre de personnes : l’app compte les verres de 15 cl', () => {
+  const drink = (ingredients, other) => readReply(JSON.stringify({ titre: 'Essai', categorie: 'Boissons', personnes: null, ingredients: ingredients.map(([quantite, unite]) => ({ nom: 'x', quantite, unite })), ...other }), cats)
+  const glasses = (...args) => { const r = drink(...args); return [r.recipe.servings, r.glasses?.cl] }
+  assert.deepEqual(glasses([[50, 'cl'], [1, 'l'], [100, 'g'], [null, '']]), [10, 15])
+  assert.deepEqual(glasses([[5, 'cl'], [2, 'c. à s.']]), [1, 8], 'un petit cocktail fait un verre')
+  assert.deepEqual(glasses([[1, 'bouteille'], [75, 'cl']]), [10, 15])
+  assert.deepEqual(glasses([[10, 'l']]), [50, 20], 'pas plus que ce que la fiche sait afficher')
+  assert.deepEqual(glasses([[1, 'l']], { personnes: 4 }), [4, undefined], 'le nombre de la source est gardé')
+  assert.deepEqual(glasses([[1, 'l']], { categorie: 'Apéro', titre: 'Cocktail du jardin' }), [7, 14])
+  assert.deepEqual(glasses([[1, 'l']], { categorie: 'Entrées', titre: 'Soupe' }), [0, undefined], 'seulement les boissons')
+  assert.deepEqual(glasses([[100, 'g']]), [0, undefined], 'aucun volume : à compléter')
+})
+
 test('nombres approximatifs acceptés', () => {
   const r = read(r => { r.personnes = '6'; r.ingredients[0].quantite = '0,5'; r.ingredients[1].quantite = '1 1/2'; r.etapes[1].usages[1].part = '1/2'; r.etapes[3].usages[1].part = '50 %' })
   assert.equal(r.servings, 6)

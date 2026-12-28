@@ -127,3 +127,22 @@ test('écrire une recette à la main, puis la modifier', async () => {
   await page.getByRole('heading', { name: 'Pain doré' }).waitFor()
   assert.deepEqual(p.errors, [])
 })
+
+test('boisson : les verres sont comptés, annoncés et modifiables', async () => {
+  const p = await app.phone(), { page } = p
+  await app.open(page, { route: '/importer' })
+  await page.getByLabel('Réponse de l’IA').fill(JSON.stringify({
+    titre: 'Citronnade', categorie: 'Boissons', personnes: null, difficulte: 'Facile', cout: '€', preparation: 5, cuisson: 0, repos: 0,
+    ingredients: [{ id: 'i1', nom: 'eau', quantite: 1.5, unite: 'l', grammes: 1500, calories: 0, proteines: 0, lipides: 0, glucides: 0 }],
+    etapes: [{ texte: 'Verse {1}.', minutes: null, usages: [{ ingredient: 'i1', part: 1 }] }],
+  }))
+  await page.getByRole('button', { name: 'Vérifier' }).click()
+  const said = page.getByText('10 verres de 15 cl environ')
+  await said.waitFor()
+  await said.scrollIntoViewIfNeeded()
+  await p.shot('import-boisson')
+  await page.getByRole('button', { name: 'Enregistrer' }).click()
+  await page.getByRole('heading', { name: 'Citronnade' }).waitFor()
+  assert.equal(await page.getByLabel('Personnes', { exact: true }).innerText(), '10')
+  assert.deepEqual(p.errors, [])
+})

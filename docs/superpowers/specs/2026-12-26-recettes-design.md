@@ -123,7 +123,9 @@ La sauvegarde (Réglages) contient toutes les photos citées ; celles qui ne son
 
 1. **Copier la demande** : l'app copie un texte qui décrit le format attendu, les catégories existantes et les règles.
 2. Dans Claude ou ChatGPT, on colle la demande et on ajoute le lien, la photo ou le texte.
-3. **Coller la réponse** : l'app lit un bloc JSON, même entouré de texte.
+3. **Coller la réponse** : l'app lit un bloc JSON, même entouré de texte ou écrit avec des guillemets typographiques.
+
+Boisson sans nombre de personnes : l'app compte les verres, soit le volume total des liquides divisé par 15 cl, et le dit. Un nombre donné par la source est gardé.
 
 Règles demandées à l'IA : toutes les quantités dans les emplacements et jamais en dur dans le texte ; macros et grammes estimés par ingrédient ; coût estimé ; en cas d'information introuvable, champ vide plutôt qu'inventé ; plusieurs photos lues comme une seule recette ; estimations calées sur les valeurs nutritionnelles de la source quand elle en donne.
 
