@@ -37,7 +37,7 @@ test('importer : demande, texte illisible, coût manquant, rechargement, correct
 
   await toClipboard(page, reply(r => { r.titre = '' }))
   await page.getByRole('button', { name: 'Coller', exact: true }).click()
-  await page.getByText('4 ingrédients et 4 étapes lus.').waitFor()
+  await page.getByText('4 ingrédients et 4 étapes.').waitFor()
   const save = page.getByRole('button', { name: 'Enregistrer' })
   assert.equal(await save.isDisabled(), true)
   await page.getByRole('button', { name: 'Copier la demande de correction' }).click()
@@ -46,7 +46,7 @@ test('importer : demande, texte illisible, coût manquant, rechargement, correct
   await page.getByLabel('Titre').fill('Mousse de Camille')
 
   await page.reload()
-  await page.getByText('4 ingrédients et 4 étapes lus.').waitFor()
+  await page.getByText('4 ingrédients et 4 étapes.').waitFor()
   assert.equal(await page.getByLabel('Titre').inputValue(), 'Mousse de Camille')
   await page.getByRole('button', { name: '€€', exact: true }).click()
   await page.getByText('Rien ne manque.').waitFor()
@@ -128,21 +128,23 @@ test('écrire une recette à la main, puis la modifier', async () => {
   assert.deepEqual(p.errors, [])
 })
 
-test('boisson : les verres sont comptés, annoncés et modifiables', async () => {
+test('boisson : verres comptés et étape écrite par l’app', async () => {
   const p = await app.phone(), { page } = p
   await app.open(page, { route: '/importer' })
   await page.getByLabel('Réponse de l’IA').fill(JSON.stringify({
     titre: 'Citronnade', categorie: 'Boissons', personnes: null, difficulte: 'Facile', cout: '€', preparation: 5, cuisson: 0, repos: 0,
     ingredients: [{ id: 'i1', nom: 'eau', quantite: 1.5, unite: 'l', grammes: 1500, calories: 0, proteines: 0, lipides: 0, glucides: 0 }],
-    etapes: [{ texte: 'Verse {1}.', minutes: null, usages: [{ ingredient: 'i1', part: 1 }] }],
+    etapes: [],
   }))
   await page.getByRole('button', { name: 'Vérifier' }).click()
   const said = page.getByText('10 verres de 15 cl environ')
   await said.waitFor()
-  await said.scrollIntoViewIfNeeded()
+  await page.getByText('1 ingrédient et 1 étape.').waitFor()
+  await page.getByText('l’app en a écrit une simple').scrollIntoViewIfNeeded()
   await p.shot('import-boisson')
   await page.getByRole('button', { name: 'Enregistrer' }).click()
   await page.getByRole('heading', { name: 'Citronnade' }).waitFor()
   assert.equal(await page.getByLabel('Personnes', { exact: true }).innerText(), '10')
+  await page.getByText('dans un grand récipient. Mélange.').waitFor()
   assert.deepEqual(p.errors, [])
 })

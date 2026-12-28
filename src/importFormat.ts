@@ -162,11 +162,24 @@ function countGlasses(ingredients: Ingredient[]): Glasses | null {
   return { count, cl: Math.round(total / count / 10) }
 }
 
+/** L'étape d'une boisson froide dont la recette n'est qu'une liste : les liquides d'abord, puis le reste. */
+function mixStep(ingredients: Ingredient[], servings: number): Step | null {
+  const poured = ingredients.filter(i => i.qty && MILLILITRES[i.unit]), added = ingredients.filter(i => !poured.includes(i))
+  if (!poured.length) return null
+  const marks = (list: Ingredient[], from: number) => list.map((_, i) => `{${from + i + 1}}`).join(', ').replace(/, ([^,]*)$/, ' et $1')
+  return {
+    id: crypto.randomUUID(), minutes: null, photos: [],
+    text: `Verse ${marks(poured, 0)} dans un grand ${servings === 1 ? 'verre' : 'récipient'}.${added.length ? ` Ajoute aussi : ${marks(added, poured.length)}.` : ''} Mélange.`,
+    uses: [...poured, ...added].map(i => ({ ing: i.id, share: 1 })),
+  }
+}
+
 /** Une quantité que l'app n'a pas su lire : `said` est ce que disait la réponse. */
 export interface Unread { ing: string; said: string }
 const FREELY = /volonte|gout|besoin|^q\.? ?s/
 
-export function readReply(text: string, categories: Category[]): { recipe: Recipe; unread: Unread[]; glasses: Glasses | null; error?: undefined } | { recipe?: undefined; error: string } {
+/** `mixed` : le texte de l'étape écrite par l'app, quand la réponse n'en avait aucune. */
+export function readReply(text: string, categories: Category[]): { recipe: Recipe; unread: Unread[]; glasses: Glasses | null; mixed: string | null; error?: undefined } | { recipe?: undefined; error: string } {
   const raw = extract(text)
   if (!raw) {
     return { error: /["“”„‟«»＂]\s*titre\s*["“”„‟«»＂]/.test(text)
@@ -204,16 +217,19 @@ export function readReply(text: string, categories: Category[]): { recipe: Recip
   const tags = [...new Map(rawTags.map(t => [normalize(t), t])).values()]
 
   const said = Math.round(asNumber(raw.personnes) ?? 0)
-  const glasses = !said && DRINK.test(normalize(`${asText(raw.categorie)} ${asText(raw.titre)}`)) ? countGlasses(ingredients) : null
+  const drink = DRINK.test(normalize(`${asText(raw.categorie)} ${asText(raw.titre)}`))
+  const glasses = drink && !said ? countGlasses(ingredients) : null
+  // Une boisson chaude demande plus qu'un mélange : l'étape reste à écrire.
+  const mix = drink && !steps.some(s => s.text) && !asNumber(raw.cuisson) ? mixStep(ingredients, glasses?.count ?? said) : null
 
-  return { unread, glasses, recipe: {
+  return { unread, glasses, mixed: mix?.text ?? null, recipe: {
     id: crypto.randomUUID(),
     title: asText(raw.titre),
     category: findCategory(asText(raw.categorie), categories),
     servings: glasses?.count ?? said,
     difficulty: oneOf(raw.difficulte, DIFFICULTIES), cost: oneOf(raw.cout, COSTS),
     prep: asNumber(raw.preparation), cook: asNumber(raw.cuisson), rest: asNumber(raw.repos),
-    source: asText(raw.source), ingredients, steps, photos: [],
+    source: asText(raw.source), ingredients, steps: mix ? [mix] : steps, photos: [],
     ...(tags.length > 0 && { tags }),
   } }
 }
