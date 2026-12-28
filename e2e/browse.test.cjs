@@ -170,3 +170,51 @@ test('deux téléphones : recette et photo arrivent, passent par la corbeille, p
   assert.equal(a.store.trashed.length, 1)
   assert.deepEqual([...a.errors, ...b.errors], [])
 })
+
+const many = n => Array.from({ length: n }, (_, i) => ({ ...structuredClone(recipes[i % recipes.length]), id: `m${i}`, title: `${recipes[i % recipes.length].title} ${i}` }))
+const box = (page, selector) => page.evaluate(s => { const { top, bottom } = document.querySelector(s).getBoundingClientRect(); return { top: Math.round(top), bottom: Math.round(bottom) } }, selector)
+const scrollBy = async (page, y) => { await page.evaluate(to => scrollTo(0, to), y); await page.waitForFunction(to => Math.abs(scrollY - to) < 2, y); await page.waitForTimeout(100) }
+
+test('portrait : les filtres restent en haut, et un filtre ramène au premier résultat', async () => {
+  const p = await app.phone(), { page } = p
+  await app.open(page, { recipes: many(24) })
+  await scrollBy(page, 1500)
+  await p.shot('filtres-en-haut')
+  const bar = await box(page, '.filters')
+  assert.equal(bar.top, 0)
+  await page.getByRole('button', { name: 'Desserts' }).click()
+  await page.waitForFunction(() => scrollY < 500)
+  const first = await box(page, '.table li')
+  assert.ok(first.top >= bar.bottom && first.top < bar.bottom + 60, `première carte à ${first.top}, filtres jusqu’à ${bar.bottom}`)
+  assert.deepEqual(p.errors, [])
+})
+
+test('paysage : le volet et les ingrédients restent en place s’ils tiennent', async () => {
+  const p = await app.phone(), { page } = p, list = { ...structuredClone(recipes.find(r => r.id === 'citron')) }
+  await page.setViewportSize({ width: 1180, height: 820 })
+  const steps = Array.from({ length: 12 }, (_, i) => ({ ...list.steps[i % list.steps.length], id: `s${i}`, uses: [], text: 'Mélange.' }))
+  const ingredients = n => Array.from({ length: n }, (_, i) => ({ ...list.ingredients[0], id: `i${i}` }))
+  await app.open(page, { recipes: [{ ...list, steps }, { ...list, id: 'moyenne', steps, ingredients: ingredients(12) }, { ...list, id: 'longue', steps, ingredients: ingredients(30) }], route: '/r/citron' })
+  await scrollBy(page, 700)
+  const [pane, short] = [await box(page, '.finder'), await box(page, '.aside')]
+  await p.shot('ingredients-fixes')
+  await scrollBy(page, 1000)
+  assert.deepEqual([await box(page, '.finder'), await box(page, '.aside')], [pane, short])
+  assert.equal(short.top, 16)
+  const dock = (await box(page, '.sheet-dock')).top
+  assert.ok(short.bottom <= dock)
+
+  // Un peu trop haute : ce sont les ingrédients qui restent, en entier.
+  await page.goto(`${app.site}#/r/moyenne`)
+  await scrollBy(page, 900)
+  const [part, end] = [await box(page, '.ingredients'), await box(page, '.aside')]
+  assert.ok(part.top >= 0 && end.bottom <= dock, `${part.top} à ${end.bottom}`)
+
+  // Bien trop haute : elle défile avec la page, rien n'est caché.
+  await page.goto(`${app.site}#/r/longue`)
+  await scrollBy(page, 700)
+  const before = await box(page, '.aside')
+  await scrollBy(page, 900)
+  assert.equal((await box(page, '.aside')).top, before.top - 200)
+  assert.deepEqual(p.errors, [])
+})

@@ -217,7 +217,18 @@ html:has(.fit) { overscroll-behavior: none; }
 
 /* ---------- Grand écran : l'accueil en largeur ; en paysage, le volet à gauche ---------- */
 .finder, .shelf { display: contents; }
-.split { width: 100%; }
+.split { --top: 0px; width: 100%; }
+#root:has(.timer-bar) .split { --top: calc(48px + env(safe-area-inset-top)); }
+#root:has(.timer-bar > :nth-child(2)) .split { --top: calc(96px + env(safe-area-inset-top)); }
+.filters { display: flex; flex-direction: column; gap: 14px; }
+/* En portrait, la recherche et les filtres restent en haut pendant que la liste défile. */
+@media (orientation: portrait) {
+  .home:not(.fit) .bar { position: relative; z-index: 3; }
+  .home:not(.fit) .filters { position: sticky; z-index: 2; top: max(var(--top), env(safe-area-inset-top)); margin: -8px -18px 0; padding: 8px 18px 4px; background: var(--bg); }
+  .home:not(.fit) .filters::before, .home:not(.fit) .filters::after { content: ''; position: absolute; left: 0; right: 0; pointer-events: none; }
+  .home:not(.fit) .filters::before { bottom: 100%; height: env(safe-area-inset-top); background: var(--bg); }
+  .home:not(.fit) .filters::after { top: 100%; height: 12px; background: linear-gradient(var(--bg), transparent); }
+}
 .brand a { display: flex; align-items: center; gap: inherit; min-height: 44px; text-decoration: none; }
 .fashion .finder .titles a { border-radius: 0; }
 @media (min-width: 700px) {
@@ -226,12 +237,11 @@ html:has(.fit) { overscroll-behavior: none; }
   .home .fab { right: max(18px, calc(50vw - 412px)); }
 }
 @media (orientation: landscape) and (min-width: 700px) {
-  .split { --pane: 300px; --top: 0px; flex: 1; display: grid; grid-template-columns: calc(var(--pane) + env(safe-area-inset-left)) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 0; max-width: none; padding: 0; }
-  #root:has(.timer-bar) .split { --top: calc(48px + env(safe-area-inset-top)); }
-  #root:has(.timer-bar > :nth-child(2)) .split { --top: calc(96px + env(safe-area-inset-top)); }
+  .split { --pane: 300px; flex: 1; display: grid; grid-template-columns: calc(var(--pane) + env(safe-area-inset-left)) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 0; max-width: none; padding: 0; }
   .finder { position: sticky; z-index: 1; top: var(--top); align-self: start; height: calc(100dvh - var(--top)); min-width: 0; display: flex; flex-direction: column; gap: 14px; padding: calc(16px + env(safe-area-inset-top)) 18px calc(16px + env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); background: var(--inset); }
   #root:has(.timer-bar) .finder { padding-top: 16px; }
   .fit .finder { position: static; align-self: stretch; height: auto; }
+  .split .finder .filters { display: contents; }
   .finder .brand { font: 800 26px/1.1 var(--display); gap: 10px; }
   .finder .brand img { width: 36px; height: 36px; }
   .finder .ghost { padding-inline: 12px; }
@@ -403,6 +413,14 @@ html:has(.fit) { overscroll-behavior: none; }
   .hero .bar { grid-column: 1 / -1; }
   .hero .plate { width: 280px; grid-row: 2 / span 2; margin: -8px 0 6px; }
   .hero h1 { align-self: end; font-size: 60px; margin-bottom: 14px; }
+  /*
+   * Les ingrédients restent à côté des étapes. `--column` et `--list` : hauteurs de la colonne et des ingrédients, mesurées par la fiche.
+   * Trop haute, la colonne s'arrête sur les ingrédients ; s'ils dépassent à eux seuls l'écran, le dernier terme la laisse défiler.
+   */
+  .column.aside {
+    --from: calc(max(var(--top), env(safe-area-inset-top)) + 16px); --room: calc(100dvh - var(--from) - 92px - env(safe-area-inset-bottom));
+    position: sticky; top: min(var(--from), var(--from) + var(--room) - var(--column, 9999px), var(--from) + (var(--room) - var(--list, 9999px)) * 999);
+  }
   .sheet-dock { justify-content: flex-end; }
   .sheet-dock .button { width: auto; min-width: 220px; }
 }
