@@ -9,19 +9,21 @@ const captures = path.join(__dirname, 'captures')
 
 async function start() {
   const { preview } = await import('vite')
-  const { loadScript, memoryStore } = await import('../tests/helpers/script.mjs')
+  const { loadScript, memoryList, memoryStore } = await import('../tests/helpers/script.mjs')
   const server = await preview({ preview: { port: 0 }, logLevel: 'silent' })
   const site = server.resolvedUrls.local[0]
   const browser = await chromium.launch()
   mkdirSync(captures, { recursive: true })
 
   /** Un téléphone neuf, relié (ou non) au vrai code du script sur un Drive en mémoire. */
-  async function phone({ store = memoryStore(), serviceWorkers = 'block' } = {}) {
+  async function phone({ store = memoryStore(), list = memoryList(), serviceWorkers = 'block' } = {}) {
     const context = await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true, serviceWorkers, permissions: ['clipboard-read', 'clipboard-write'] })
-    const handle = loadScript()
+    const handle = loadScript(), env = { code: SCRIPT.code, homeCode: 'code-maison', store, list, lock: f => f() }
+    /** Ce que Home Assistant demande au script. */
+    const house = (action, ids) => handle({ code: env.homeCode, action, ids }, env)
     const serveScript = () => context.route('https://script.google.com/**', route => route.fulfill({
       headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json',
-      body: JSON.stringify(handle(JSON.parse(route.request().postData()), { code: SCRIPT.code, store, lock: f => f() })),
+      body: JSON.stringify(handle(JSON.parse(route.request().postData()), env)),
     }))
     await serveScript()
     const page = await context.newPage()
@@ -34,7 +36,7 @@ async function start() {
       assert.equal(await page.evaluate(() => innerWidth), page.viewportSize().width, `${name} : la page déborde en largeur`)
       return page.screenshot({ path: path.join(captures, `${name}.png`) })
     }
-    return { context, page, store, errors, shot, serveScript }
+    return { context, page, store, house, errors, shot, serveScript }
   }
   /** Remplit la base de l'appareil, puis ouvre l'app sur `route`. */
   async function open(page, { recipes = [], route = '/' } = {}) {

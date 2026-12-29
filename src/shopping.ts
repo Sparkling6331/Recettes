@@ -26,6 +26,8 @@ export interface ShoppingItem {
   aisle: Aisle
   checked: boolean
   sources: string[]
+  /** L'envoi vers Alexa qui l'a coché (voir alexa.ts). */
+  alexa?: string
 }
 
 const STORAGE_KEY = 'shopping'
@@ -114,6 +116,7 @@ export function mergeShoppingItems(existing: ShoppingItem[], incoming: IncomingI
       else if (found.qty !== null && norm.qty !== null) found.qty = Math.round((found.qty + norm.qty) * 1000) / 1000
       if (raw.source && !found.sources.includes(raw.source)) found.sources.push(raw.source)
       found.checked = false
+      delete found.alexa
     } else {
       const created: ShoppingItem = {
         id: crypto.randomUUID(),
@@ -170,7 +173,7 @@ export async function readShopping(base: RecettesDb = db): Promise<ShoppingItem[
   return Array.isArray(row?.value) ? row.value as ShoppingItem[] : []
 }
 
-async function writeShopping(items: ShoppingItem[], base: RecettesDb = db): Promise<void> {
+export async function writeShopping(items: ShoppingItem[], base: RecettesDb = db): Promise<void> {
   await base.local.put({ key: STORAGE_KEY, value: items })
 }
 
@@ -207,7 +210,7 @@ export async function addManualShoppingItem(text: string, base: RecettesDb = db)
 
 export async function toggleShoppingItem(id: string, base: RecettesDb = db): Promise<void> {
   const current = await readShopping(base)
-  await writeShopping(current.map(i => (i.id === id ? { ...i, checked: !i.checked } : i)), base)
+  await writeShopping(current.map(i => (i.id === id ? { ...i, checked: !i.checked, alexa: undefined } : i)), base)
 }
 
 export async function removeShoppingItem(id: string, base: RecettesDb = db): Promise<void> {

@@ -1,12 +1,14 @@
 /**
  * Recettes : range la base et les photos de l'app dans le dossier « Recettes » de ton Drive.
  *
- * Il ne sait faire que cinq choses : lire la base, l'enregistrer, ajouter une photo, lire une photo,
- * mettre une photo à la corbeille. Chaque demande doit porter le code familial.
+ * Avec le code familial : lire la base, l'enregistrer, ajouter une photo, lire une photo, mettre une photo
+ * à la corbeille, déposer des articles pour Alexa et savoir s'ils ont été pris.
+ * Avec le code de la maison : prendre ces articles, et rien d'autre.
  *
- * À lancer depuis l'éditeur : installer() une fois, changerCode() pour retirer un accès.
+ * À lancer depuis l'éditeur : installer() une fois, changerCode() pour retirer un accès,
+ * relierMaison() pour l'envoi à Alexa par Home Assistant.
  */
-var SCRIPT_VERSION = 1;
+var SCRIPT_VERSION = 2;
 
 // ---------- Installation (en premier : l'éditeur propose d'office la première fonction du fichier) ----------
 
@@ -25,13 +27,23 @@ function changerCode() {
   console.log('Nouveau code familial : ' + props.getProperty('CODE'));
 }
 
+/** Affiche un nouveau code pour Home Assistant. L'ancien ne marche plus. Les recettes lui restent fermées. */
+function relierMaison() {
+  var code = newCode_();
+  PropertiesService.getScriptProperties().setProperty('CODE_MAISON', code);
+  console.log('Code de la maison : ' + code);
+}
+
 function newCode_() {
   return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
 }
 
 // ---------- Règles (testées dans tests/script.test.mjs, sans aucun appel à Google) ----------
 
+var KEEP_TAKEN = 30 * 24 * 3600 * 1000;
+
 function handle(req, env) {
+  if (env.homeCode && req && req.code === env.homeCode) return handleHome_(req, env.list);
   if (!env.code || !req || req.code !== env.code) return refuse_('code');
   var store = env.store;
   switch (req.action) {
@@ -69,9 +81,45 @@ function handle(req, env) {
       store.photoTrash(req.id);
       return accept_({});
 
+    case 'listAdd': {
+      if (!Array.isArray(req.items) || !req.items.length || req.items.length > 500 || !req.items.every(isArticle_)) return refuse_('invalid');
+      if (!env.homeCode) return refuse_('home');
+      var known = env.list.all(), added = {}, now = Date.now();
+      req.items.forEach(function (item, i) {
+        // Un nouvel envoi après une réponse perdue ne recommence pas un article déjà pris.
+        if (!known[item.id]) added[item.id] = { text: item.text.trim(), at: now, n: i };
+      });
+      env.list.put(added);
+      env.list.remove(Object.keys(known).filter(function (id) { return known[id].taken < now - KEEP_TAKEN; }));
+      return accept_({});
+    }
+
+    case 'listState': {
+      if (!isIds_(req.ids)) return refuse_('invalid');
+      var all = env.list.all();
+      return accept_({ waiting: req.ids.filter(function (id) { return all[id] && !all[id].taken; }) });
+    }
+
     default:
       return refuse_('invalid');
   }
+}
+
+/** Les seules demandes permises à Home Assistant. */
+function handleHome_(req, list) {
+  var all = list.all();
+  if (req.action === 'listTake') {
+    var waiting = Object.keys(all).filter(function (id) { return !all[id].taken; });
+    waiting.sort(function (a, b) { return all[a].at - all[b].at || all[a].n - all[b].n; });
+    return accept_({ articles: waiting.map(function (id) { return { id: id, nom: all[id].text }; }) });
+  }
+  if (req.action === 'listDone' && isIds_(req.ids)) {
+    var taken = {}, now = Date.now();
+    req.ids.forEach(function (id) { if (all[id] && !all[id].taken) taken[id] = { taken: now }; });
+    list.put(taken);
+    return accept_({});
+  }
+  return refuse_('invalid');
 }
 
 function accept_(fields) {
@@ -86,6 +134,14 @@ function refuse_(error) {
 
 function isPhotoId_(id) {
   return typeof id === 'string' && /^[a-z0-9-]{8,64}$/.test(id);
+}
+
+function isIds_(ids) {
+  return Array.isArray(ids) && ids.length <= 5000 && ids.every(isPhotoId_);
+}
+
+function isArticle_(item) {
+  return !!item && isPhotoId_(item.id) && typeof item.text === 'string' && !!item.text.trim() && item.text.length <= 200;
 }
 
 function isBase_(text) {
@@ -106,9 +162,12 @@ function doGet() {
 function doPost(e) {
   var answer;
   try {
+    var props = PropertiesService.getScriptProperties();
     answer = handle(JSON.parse(e.postData.contents), {
-      code: PropertiesService.getScriptProperties().getProperty('CODE'),
+      code: props.getProperty('CODE'),
+      homeCode: props.getProperty('CODE_MAISON'),
       store: driveStore_(),
+      list: articleList_(props),
       lock: withLock_
     });
   } catch (error) {
@@ -126,6 +185,28 @@ function withLock_(work) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// ---------- Articles pour Alexa ----------
+
+/** Une propriété par article : ensemble, ils dépasseraient la taille permise pour une seule. */
+function articleList_(props) {
+  var PREFIX = 'ARTICLE_';
+  return {
+    all: function () {
+      var stored = props.getProperties(), out = {};
+      for (var key in stored) if (key.indexOf(PREFIX) === 0) out[key.slice(PREFIX.length)] = JSON.parse(stored[key]);
+      return out;
+    },
+    put: function (articles) {
+      var values = {};
+      for (var id in articles) values[PREFIX + id] = JSON.stringify(articles[id]);
+      props.setProperties(values);
+    },
+    remove: function (ids) {
+      ids.forEach(function (id) { props.deleteProperty(PREFIX + id); });
+    }
+  };
 }
 
 // ---------- Drive ----------

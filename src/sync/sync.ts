@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { flushAlexa, forgetAlexa } from '../alexa.ts'
 import { db } from '../db.ts'
 import { call } from './api.ts'
 import { createEngine, type JoinMode, type SyncState } from './engine.ts'
@@ -17,7 +18,19 @@ function saved(): { pending: boolean; lastSync: number | null } {
 }
 
 const engine = createEngine(db, currentCall, saved())
-export const syncNow = engine.syncNow
+
+let flushing: Promise<void> | null = null
+/** Envoie à Alexa ce qui attend. Séparé des recettes : un échec de l'un ne retient pas l'autre. */
+export function sendToAlexa(): Promise<void> {
+  const callScript = currentCall()
+  if (!callScript) return Promise.resolve()
+  return flushing ??= flushAlexa(callScript).finally(() => { flushing = null })
+}
+
+export function syncNow(): Promise<void> {
+  void sendToAlexa()
+  return engine.syncNow()
+}
 
 export function useSync(): SyncState {
   return useSyncExternalStore(engine.subscribe, engine.state)
@@ -29,6 +42,7 @@ export async function join(link: Link, mode: JoinMode): Promise<void> {
   // Même base, nouveau code : rien à réinitialiser.
   if (getLink()?.url === link.url) { setLink(link); return engine.syncNow() }
   setLink(null)
+  await forgetAlexa()
   await engine.prepareJoin(mode)
   setLink(link)
   await engine.syncNow()
@@ -37,6 +51,7 @@ export async function join(link: Link, mode: JoinMode): Promise<void> {
 /** Les recettes restent sur l'appareil. */
 export function leave(): void {
   setLink(null)
+  void forgetAlexa()
   engine.syncNow()
 }
 
@@ -52,7 +67,7 @@ export function startSync(): void {
     clearTimeout(timer)
     timer = setTimeout(engine.syncNow, AFTER_EDIT)
   })
-  const wake = () => { if (!document.hidden) engine.syncNow() }
+  const wake = () => { if (!document.hidden) syncNow() }
   document.addEventListener('visibilitychange', wake)
   window.addEventListener('online', wake)
   setInterval(wake, POLL)

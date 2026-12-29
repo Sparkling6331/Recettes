@@ -44,7 +44,7 @@ function google() {
   const context = vm.createContext({
     UrlFetchApp: { fetch },
     ScriptApp: { getOAuthToken: () => 'jeton' },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: k => props.get(k) ?? null, setProperty: (k, v) => props.set(k, v) }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => props.get(k) ?? null, setProperty: (k, v) => props.set(k, v), getProperties: () => Object.fromEntries(props), setProperties: all => { for (const k in all) props.set(k, all[k]) }, deleteProperty: k => props.delete(k) }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     Utilities: {
       getUuid: randomUUID, Charset: { UTF_8: 'utf8' },
@@ -72,7 +72,7 @@ test('la base est créée, relue avec ses accents, puis remplacée dans le même
   const g = google(); g.context.installer()
   const first = g.post({ action: 'write', base: '', data })
   assert.equal(first.ok, true)
-  assert.deepEqual(g.post({ action: 'read' }), { ok: true, version: 1, rev: first.rev, data })
+  assert.deepEqual(g.post({ action: 'read' }), { ok: true, version: 2, rev: first.rev, data })
   const second = g.post({ action: 'write', base: first.rev, data: data.replace('Crème', 'Pâte') })
   assert.notEqual(second.rev, first.rev)
   assert.match(g.post({ action: 'read' }).data, /Pâte brûlée/)
@@ -93,7 +93,7 @@ test('dossier mis à la corbeille à la main : tout est recréé', () => {
   const g = google(); g.context.installer()
   g.post({ action: 'write', base: '', data })
   for (const f of g.files.values()) f.trashed = true
-  assert.deepEqual(g.post({ action: 'read' }), { ok: true, version: 1, rev: '', data: null })
+  assert.deepEqual(g.post({ action: 'read' }), { ok: true, version: 2, rev: '', data: null })
   assert.equal(g.post({ action: 'write', base: '', data }).ok, true)
   assert.equal(g.post({ action: 'read' }).data, data)
 })
@@ -108,6 +108,22 @@ test('changerCode coupe l’ancien code', () => {
 
 test('une panne ne révèle aucun détail', () => {
   const g = google()
-  assert.deepEqual(JSON.parse(g.context.doPost({ postData: { contents: '{' } }).text), { ok: false, version: 1, error: 'failure' })
+  assert.deepEqual(JSON.parse(g.context.doPost({ postData: { contents: '{' } }).text), { ok: false, version: 2, error: 'failure' })
   assert.equal(JSON.parse(g.context.doPost({}).text).error, 'failure')
+})
+
+test('relierMaison donne un code qui ne prend que les articles, et coupe l’ancien', () => {
+  const { context, props, logs, post } = google(), item = { id: 'aaaaaaaa-0001', text: 'crème fraîche (20 cl)' }
+  context.installer()
+  assert.equal(post({ action: 'listAdd', items: [item] }).error, 'home')
+  context.relierMaison()
+  const code = props.get('CODE_MAISON')
+  assert.ok(logs.at(-1).endsWith(code) && code !== props.get('CODE'))
+  assert.equal(post({ action: 'listAdd', items: [item] }).ok, true)
+  assert.deepEqual(post({ code, action: 'listTake' }).articles, [{ id: item.id, nom: item.text }])
+  assert.equal(post({ code, action: 'read' }).error, 'invalid')
+  assert.equal(post({ code, action: 'listDone', ids: [item.id] }).ok, true)
+  assert.deepEqual(post({ action: 'listState', ids: [item.id] }).waiting, [])
+  context.relierMaison()
+  assert.equal(post({ code, action: 'listTake' }).error, 'code')
 })
