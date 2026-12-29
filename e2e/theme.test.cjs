@@ -83,6 +83,10 @@ for (const theme of ['light', 'dark']) for (const look of ['table', 'rail', 'fas
     await page.goto(`${app.site}#${route}`)
     await check(name)
   }
+  // La saisie d'une note ne s'ouvre qu'à la demande.
+  await page.getByRole('button', { name: '+ Note' }).first().tap()
+  await page.getByLabel('Ta note').fill('Dix minutes de plus au four.')
+  await check('note')
   assert.deepEqual(all, [])
   assert.deepEqual(p.errors, [])
 })
