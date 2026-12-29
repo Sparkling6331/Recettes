@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { flushAlexa, forgetAlexa } from '../alexa.ts'
 import { db } from '../db.ts'
+import { dropSentShopping } from '../shopping.ts'
 import { call } from './api.ts'
 import { createEngine, type JoinMode, type SyncState } from './engine.ts'
 import { getLink, setLink, type Link } from './invitation.ts'
@@ -28,6 +29,7 @@ export function sendToAlexa(): Promise<void> {
 }
 
 export function syncNow(): Promise<void> {
+  void dropSentShopping()
   void sendToAlexa()
   return engine.syncNow()
 }

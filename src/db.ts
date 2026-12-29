@@ -1,5 +1,7 @@
 import Dexie, { type Table, type Transaction } from 'dexie'
 import { canonical, MARKS, SYNC_TABLES, type SyncRow } from './sync/merge.ts'
+import type { Outbox } from './alexa.ts'
+import type { ShoppingItem } from './shopping.ts'
 import type { Category, Note, Recipe } from './types.ts'
 
 /** Les transactions qui appliquent les données reçues : elles ne comptent pas comme des modifications d'ici. */
@@ -19,6 +21,7 @@ export class RecettesDb extends Dexie {
   notes!: Table<Note, string>
   categories!: Table<Category, string>
   photos!: Table<Photo, string>
+  shopping!: Table<ShoppingItem, string>
   /** Propre à l'appareil : brouillons, minuteurs, prénom. */
   local!: Table<{ key: string; value: unknown }, string>
   syncMeta!: Table<{ key: string; value: unknown }, string>
@@ -28,6 +31,16 @@ export class RecettesDb extends Dexie {
     super(name)
     this.version(1).stores({
       recipes: 'id', notes: 'id, recipeId', categories: 'id', photos: 'id, queued', local: 'key', syncMeta: 'key',
+    })
+    // La liste de courses tenait dans une seule ligne propre à l'appareil.
+    this.version(2).stores({ shopping: 'id' }).upgrade(async tx => {
+      const row = await tx.table('local').get('shopping')
+      if (Array.isArray(row?.value)) {
+        const now = Date.now(), first = now - row.value.length
+        const waiting = new Set((((await tx.table('local').get('alexa'))?.value as Outbox | undefined)?.items ?? []).map(i => i.id))
+        await tx.table('shopping').bulkAdd((row.value as ShoppingItem[]).map((item, i) => ({ ...item, ...(item.alexa && !waiting.has(item.alexa) ? { arrived: true } : {}), at: first + i, updatedAt: now })))
+      }
+      await tx.table('local').delete('shopping')
     })
     this.on('populate', tx => {
       fromSync.add(tx)

@@ -1,6 +1,7 @@
 import { db, type RecettesDb } from './db.ts'
 import { asNumber, asUnit } from './importFormat.ts'
 import { portions } from './quantities.ts'
+import { canonical } from './sync/merge.ts'
 import { normalize } from './text.ts'
 import type { Recipe } from './types.ts'
 
@@ -28,9 +29,12 @@ export interface ShoppingItem {
   sources: string[]
   /** L'envoi vers Alexa qui l'a coché (voir alexa.ts). */
   alexa?: string
+  /** Home Assistant l'a pris : les autres appareils peuvent le dire. */
+  arrived?: boolean
+  /** Date d'ajout : fixe l'ordre dans le rayon. */
+  at: number
+  updatedAt?: number
 }
-
-const STORAGE_KEY = 'shopping'
 
 const AISLE_PATTERNS: [Aisle, RegExp][] = [
   // Les noms composés d'abord : le lait de coco n'est pas en crémerie.
@@ -101,7 +105,13 @@ export interface IncomingIngredient {
 /** Fusionne une liste d'ingrédients entrants dans une liste de courses existante. */
 export function mergeShoppingItems(existing: ShoppingItem[], incoming: IncomingIngredient[]): ShoppingItem[] {
   const next = existing.map(item => ({ ...item, sources: [...item.sources] }))
-  const byKey = new Map(next.map(item => [item.key, item]))
+  // Deux appareils peuvent avoir créé le même article : l'ajout va à la ligne qui reste à acheter.
+  const byKey = new Map<string, ShoppingItem>()
+  for (const item of next) {
+    const known = byKey.get(item.key)
+    if (!known || (known.checked && !item.checked)) byKey.set(item.key, item)
+  }
+  let last = next.reduce((max, item) => Math.max(max, item.at), 0)
 
   for (const raw of incoming) {
     const name = raw.name.trim()
@@ -110,28 +120,30 @@ export function mergeShoppingItems(existing: ShoppingItem[], incoming: IncomingI
     const norm = normalizeUnit(raw.qty, raw.unit)
     const key = `${singularKey(name)}::${norm.group}`
     const found = byKey.get(key)
-    if (found) {
-      // Coché : déjà acheté. Seul le nouveau besoin compte.
-      if (found.checked) { found.qty = norm.qty; found.sources = [] }
-      else if (found.qty !== null && norm.qty !== null) found.qty = Math.round((found.qty + norm.qty) * 1000) / 1000
+    if (found && !found.checked) {
+      if (found.qty !== null && norm.qty !== null) found.qty = Math.round((found.qty + norm.qty) * 1000) / 1000
       if (raw.source && !found.sources.includes(raw.source)) found.sources.push(raw.source)
-      found.checked = false
       delete found.alexa
-    } else {
-      const created: ShoppingItem = {
-        id: crypto.randomUUID(),
-        key,
-        name,
-        plural,
-        qty: norm.qty,
-        unit: norm.unit,
-        aisle: guessAisle(`${name} ${plural}`),
-        checked: false,
-        sources: raw.source ? [raw.source] : [],
-      }
-      next.push(created)
-      byKey.set(key, created)
+      delete found.arrived
+      continue
     }
+    // Coché : déjà acheté, seul le nouveau besoin compte. Sous un nouvel identifiant : un appareil qui
+    // retire l'ancien achat au même moment n'emporte pas ce qui vient d'être redemandé.
+    const created: ShoppingItem = {
+      id: crypto.randomUUID(),
+      key,
+      name: found?.name ?? name,
+      plural: found?.plural ?? plural,
+      qty: norm.qty,
+      unit: found?.unit ?? norm.unit,
+      aisle: found?.aisle ?? guessAisle(`${name} ${plural}`),
+      checked: false,
+      sources: raw.source ? [raw.source] : [],
+      at: last = Math.max(Date.now(), last + 1),
+    }
+    if (found) next.splice(next.indexOf(found), 1)
+    next.push(created)
+    byKey.set(key, created)
   }
   return next
 }
@@ -169,12 +181,19 @@ export function formatShoppingText(items: ShoppingItem[]): string {
 }
 
 export async function readShopping(base: RecettesDb = db): Promise<ShoppingItem[]> {
-  const row = await base.local.get(STORAGE_KEY)
-  return Array.isArray(row?.value) ? row.value as ShoppingItem[] : []
+  return (await base.shopping.toArray()).sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1))
 }
 
-export async function writeShopping(items: ShoppingItem[], base: RecettesDb = db): Promise<void> {
-  await base.local.put({ key: STORAGE_KEY, value: items })
+/** Lit, change et écrit d'un seul tenant. Seules les lignes changées sont réécrites : les autres gardent leur date. */
+export function editShopping(change: (items: ShoppingItem[]) => ShoppingItem[], base: RecettesDb = db): Promise<void> {
+  return base.transaction('rw', base.shopping, async () => {
+    const items = await readShopping(base)
+    const before = new Map(items.map(i => [i.id, canonical(i)]))
+    const after = change(items)
+    const kept = new Set(after.map(i => i.id))
+    await base.shopping.bulkDelete([...before.keys()].filter(id => !kept.has(id)))
+    for (const item of after) if (before.get(item.id) !== canonical(item)) await base.shopping.put(item)
+  })
 }
 
 /** Ajoute les ingrédients d'une recette (adaptés au nombre de personnes) à la liste de courses. */
@@ -195,34 +214,44 @@ export async function addRecipeToShopping(
     return { name: ing.name, plural: ing.plural, qty: total, unit: ing.unit, source: recipe.title }
   })
 
-  const current = await readShopping(base)
-  await writeShopping(mergeShoppingItems(current, incoming), base)
+  await editShopping(items => mergeShoppingItems(items, incoming), base)
   return { added: incoming.length, skipped }
 }
 
 export async function addManualShoppingItem(text: string, base: RecettesDb = db): Promise<boolean> {
   const parsed = parseManualItem(text)
   if (!parsed) return false
-  const current = await readShopping(base)
-  await writeShopping(mergeShoppingItems(current, [parsed]), base)
+  await editShopping(items => mergeShoppingItems(items, [parsed]), base)
   return true
 }
 
-export async function toggleShoppingItem(id: string, base: RecettesDb = db): Promise<void> {
-  const current = await readShopping(base)
-  await writeShopping(current.map(i => (i.id === id ? { ...i, checked: !i.checked, alexa: undefined } : i)), base)
+export function toggleShoppingItem(id: string, base: RecettesDb = db): Promise<void> {
+  return editShopping(items => items.map(i => (i.id !== id ? i : {
+    ...i,
+    // Décoché, donc redemandé : sous un nouvel identifiant, un retrait fait ailleurs sans le savoir ne l'emporte pas.
+    ...(i.checked && { id: crypto.randomUUID(), updatedAt: undefined }),
+    checked: !i.checked,
+    alexa: undefined,
+    arrived: undefined,
+  })), base)
 }
 
-export async function removeShoppingItem(id: string, base: RecettesDb = db): Promise<void> {
-  const current = await readShopping(base)
-  await writeShopping(current.filter(i => i.id !== id), base)
+export function removeShoppingItem(id: string, base: RecettesDb = db): Promise<void> {
+  return editShopping(items => items.filter(i => i.id !== id), base)
 }
 
-export async function clearCheckedShopping(base: RecettesDb = db): Promise<void> {
-  const current = await readShopping(base)
-  await writeShopping(current.filter(i => !i.checked), base)
+/** Ce qui est arrivé dans Alexa n'a plus besoin de rester ici très longtemps. */
+const SENT_KEPT = 3 * 86_400_000
+
+/** Retire les articles cochés par un envoi à Alexa, une fois le délai passé depuis leur arrivée. */
+export function dropSentShopping(base: RecettesDb = db, now = Date.now()): Promise<void> {
+  return editShopping(items => items.filter(i => !(i.checked && i.arrived && (i.updatedAt ?? now) < now - SENT_KEPT)), base)
 }
 
-export async function clearAllShopping(base: RecettesDb = db): Promise<void> {
-  await writeShopping([], base)
+export function clearCheckedShopping(base: RecettesDb = db): Promise<void> {
+  return editShopping(items => items.filter(i => !i.checked), base)
+}
+
+export function clearAllShopping(base: RecettesDb = db): Promise<void> {
+  return editShopping(() => [], base)
 }

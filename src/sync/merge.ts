@@ -1,12 +1,15 @@
+import type { ShoppingItem } from '../shopping.ts'
 import type { Category, Note, Recipe } from '../types.ts'
 
-export const SYNC_TABLES = ['recipes', 'notes', 'categories'] as const
+export const SYNC_TABLES = ['recipes', 'notes', 'categories', 'shopping'] as const
+/** 2 depuis la liste de courses commune : une app plus ancienne l'effacerait en réenregistrant, elle doit refuser. */
+export const SNAPSHOT_VERSION = 2
 export type SyncTable = (typeof SYNC_TABLES)[number]
 
 export interface SyncRow { id: string; updatedAt?: number }
-export interface Tables { recipes: Recipe[]; notes: Note[]; categories: Category[] }
+export interface Tables { recipes: Recipe[]; notes: Note[]; categories: Category[]; shopping: ShoppingItem[] }
 export type Deleted = Record<SyncTable, Record<string, number>>
-export interface Snapshot { app: 'recettes'; version: 1; tables: Tables; deleted: Deleted }
+export interface Snapshot { app: 'recettes'; version: number; tables: Tables; deleted: Deleted }
 
 type Rows = Record<SyncTable, SyncRow[]>
 
@@ -90,7 +93,7 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
     }
     tables[t].sort(byId)
   }
-  return { app: 'recettes', version: 1, tables: tables as Tables, deleted }
+  return { app: 'recettes', version: SNAPSHOT_VERSION, tables: tables as Tables, deleted }
 }
 
 /** Les catégories fournies avec l'app et jamais modifiées (date 0) n'ont pas à être dans le fichier. */
@@ -104,7 +107,7 @@ export function parseSnapshot(text: string): Snapshot {
   let d
   try { d = JSON.parse(text) } catch { throw new Error('La base du Drive est illisible. Rien n’a été modifié.') }
   if (d?.app !== 'recettes' || !d.tables || !d.deleted) throw new Error('Le fichier du Drive n’est pas une base Recettes.')
-  if (d.version !== 1) throw new Error('La base vient d’une version plus récente. Mets l’app à jour.')
+  if (d.version !== 1 && d.version !== SNAPSHOT_VERSION) throw new Error('La base vient d’une version plus récente. Mets l’app à jour.')
   for (const t of SYNC_TABLES) {
     d.tables[t] ??= []
     d.deleted[t] ??= {}

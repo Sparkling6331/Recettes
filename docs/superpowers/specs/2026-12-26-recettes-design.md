@@ -85,7 +85,7 @@ Planification de repas, autres langues que le français, appel direct d'une IA p
 4. **Import** : copier la demande, coller la réponse, corriger, enregistrer.
 5. **Éditeur** : tous les champs, pour la saisie à la main et les corrections.
 6. **Réglages** : invitation à la base partagée, état de la synchronisation, prénom, affichage des recettes, thème, catégories, sauvegarde, corbeille.
-7. **Courses** : liste propre à l'appareil, par rayon. Les quantités d'un même ingrédient s'additionnent ; un article coché est acheté, donc un nouvel ajout repart de zéro.
+7. **Courses** : liste par rayon, commune à la famille quand l'appareil est relié (depuis 1.10.0, voir `2026-12-29-courses-partagees-design.md`). Les quantités d'un même ingrédient s'additionnent ; un article coché est acheté, donc un nouvel ajout repart de zéro.
 
 L'app fonctionne sans invitation (données sur l'appareil) ; l'invitation active la synchronisation et le partage.
 

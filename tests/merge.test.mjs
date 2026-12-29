@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { detectDeletions, emptyPer, forUpload, mergeSnapshots, parseSnapshot } from '../src/sync/merge.ts'
 
 const snap = (notes = [], deleted = {}) => ({
-  app: 'recettes', version: 1,
+  app: 'recettes', version: 2,
   tables: { ...emptyPer(() => []), notes },
   deleted: { ...emptyPer(() => ({})), notes: deleted },
 })
@@ -52,11 +52,11 @@ test('un fichier illisible, étranger ou plus récent est refusé', () => {
   for (const t of ['', '{}', 'null', '{"app":"manger","version":1,"tables":{},"deleted":{}}', '{"app":"recettes","version":1,"tables":{"notes":3},"deleted":{}}', '{"app":"recettes","version":1,"tables":{"notes":[{}]},"deleted":{}}']) {
     assert.throws(() => parseSnapshot(t), undefined, t)
   }
-  assert.throws(() => parseSnapshot('{"app":"recettes","version":2,"tables":{},"deleted":{}}'), /Mets l’app à jour/)
+  assert.throws(() => parseSnapshot('{"app":"recettes","version":3,"tables":{},"deleted":{}}'), /Mets l’app à jour/)
 })
 
 test('la base vide créée par le test de connexion est lisible', () =>
-  assert.deepEqual(parseSnapshot('{"app":"recettes","version":1,"tables":{},"deleted":{}}'), snap()))
+  assert.deepEqual(parseSnapshot('{"app":"recettes","version":1,"tables":{},"deleted":{}}'), { ...snap(), version: 1 }))
 
 const book = (...recipes) => ({ ...snap(), tables: { ...snap().tables, recipes } })
 const both = (a, b) => [mergeSnapshots(a, b), mergeSnapshots(b, a)].map(s => s.tables.recipes[0])

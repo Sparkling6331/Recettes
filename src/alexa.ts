@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type RecettesDb } from './db.ts'
-import { formatShoppingAmount, formatShoppingLabel, readShopping, writeShopping, type ShoppingItem } from './shopping.ts'
+import { editShopping, formatShoppingAmount, formatShoppingLabel, type ShoppingItem } from './shopping.ts'
 import { ApiError } from './sync/api.ts'
 import type { CallScript } from './sync/photos.ts'
 
@@ -19,6 +19,14 @@ export async function readOutbox(base: RecettesDb = db): Promise<Outbox> {
 const edit = (base: RecettesDb, change: (box: Outbox) => Outbox) =>
   base.transaction('rw', base.local, async () => { await base.local.put({ key: KEY, value: change(await readOutbox(base)) }) })
 
+/** Ce que la ligne dit d'Alexa. `onTheWay` : les envois de cet appareil qui ne sont pas arrivés. */
+export function alexaStatus(item: ShoppingItem, onTheWay: ReadonlySet<string>): string | null {
+  if (!item.alexa) return null
+  if (onTheWay.has(item.alexa)) return 'En attente d’Alexa'
+  // Un autre appareil a envoyé l'article, et n'a pas encore vu Home Assistant le prendre.
+  return item.arrived ? 'Dans Alexa' : 'Envoi à Alexa demandé'
+}
+
 /** « farine (200 g) » : le nom d'abord, pour que la liste se lise et se trie bien. */
 export function alexaText(item: ShoppingItem): string {
   const amount = formatShoppingAmount(item), end = amount && ` (${amount})`
@@ -27,13 +35,13 @@ export function alexaText(item: ShoppingItem): string {
 
 /** Met les articles non cochés en route et les coche. Rend leur nombre. */
 export function queueForAlexa(base: RecettesDb = db): Promise<number> {
-  return base.transaction('rw', base.local, async () => {
-    const items = await readShopping(base), added: Outgoing[] = []
-    await writeShopping(items.map(item => {
+  return base.transaction('rw', base.local, base.shopping, async () => {
+    const added: Outgoing[] = []
+    await editShopping(items => items.map(item => {
       if (item.checked) return item
       const id = crypto.randomUUID()
       added.push({ id, text: alexaText(item), sentAt: null })
-      return { ...item, checked: true, alexa: id }
+      return { ...item, checked: true, alexa: id, arrived: undefined }
     }), base)
     await edit(base, box => ({ ...box, items: [...box.items, ...added] }))
     return added.length
@@ -64,7 +72,10 @@ export async function flushAlexa(call: CallScript, base: RecettesDb = db): Promi
       const waiting = new Set((await call<{ waiting: string[] }>('listState', { ids: sent })).waiting)
       taken = new Set(sent.filter(id => !waiting.has(id)))
     }
-    await edit(base, box => ({ items: box.items.filter(i => !taken.has(i.id)), problem: null }))
+    await base.transaction('rw', base.local, base.shopping, async () => {
+      if (taken.size) await editShopping(items => items.map(i => (i.alexa && taken.has(i.alexa) ? { ...i, arrived: true } : i)), base)
+      await edit(base, box => ({ items: box.items.filter(i => !taken.has(i.id)), problem: null }))
+    })
   } catch (e) {
     await edit(base, box => ({ ...box, problem: explain(e) }))
   }
@@ -72,10 +83,10 @@ export async function flushAlexa(call: CallScript, base: RecettesDb = db): Promi
 
 /** En changeant de base : ce qui n'est pas arrivé redevient à acheter. */
 export function forgetAlexa(base: RecettesDb = db): Promise<void> {
-  return base.transaction('rw', base.local, async () => {
+  return base.transaction('rw', base.local, base.shopping, async () => {
     const lost = new Set((await readOutbox(base)).items.map(i => i.id))
     if (!lost.size) return
-    await writeShopping((await readShopping(base)).map(item => (item.alexa && lost.has(item.alexa) ? { ...item, checked: false, alexa: undefined } : item)), base)
+    await editShopping(items => items.map(item => (item.alexa && lost.has(item.alexa) ? { ...item, checked: false, alexa: undefined, arrived: undefined } : item)), base)
     await base.local.delete(KEY)
   })
 }

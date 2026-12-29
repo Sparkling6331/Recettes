@@ -2,12 +2,15 @@ import 'fake-indexeddb/auto'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import Dexie from 'dexie'
+import { flushAlexa, queueForAlexa } from '../src/alexa.ts'
 import { openDb } from '../src/db.ts'
 import { formatRecipeText } from '../src/share.ts'
 import {
   addManualShoppingItem,
   addRecipeToShopping,
   clearCheckedShopping,
+  dropSentShopping,
   formatShoppingAmount,
   formatShoppingText,
   guessAisle,
@@ -110,4 +113,67 @@ test('un article coché est acheté : un nouvel ajout ne redemande que le nouvea
 test('rayons : mots en s, et noms composés', () => {
   for (const name of ['petits pois', 'radis', 'poireaux']) assert.equal(guessAisle(name), 'Fruits & légumes', name)
   for (const name of ['pois chiches', 'lait de coco', 'chocolat au lait', 'sauce tomate']) assert.equal(guessAisle(name), 'Épicerie & boulangerie', name)
+})
+
+test('deux ajouts en même temps sont gardés, dans l’ordre', async () => {
+  const db = openDb('courses-simultanees')
+  await Promise.all([addManualShoppingItem('lait', db), addManualShoppingItem('pain', db)])
+  assert.deepEqual((await readShopping(db)).map(i => i.name), ['lait', 'pain'])
+})
+
+test('deux lignes du même ingrédient : l’ajout va à celle qui reste à acheter', () => {
+  const [a] = mergeShoppingItems([], [{ name: 'beurre', qty: 100, unit: 'g' }])
+  const merged = mergeShoppingItems([a, { ...a, id: 'autre', checked: true }], [{ name: 'beurre', qty: 50, unit: 'g' }])
+  assert.deepEqual(merged.map(i => [i.qty, i.checked]), [[150, false], [100, true]])
+})
+
+test('la liste d’avant la mise à jour passe dans la table', async () => {
+  const old = new Dexie('courses-v1')
+  old.version(1).stores({ recipes: 'id', notes: 'id, recipeId', categories: 'id', photos: 'id, queued', local: 'key', syncMeta: 'key' })
+  const item = (id, checked) => ({ id, key: id, name: id, plural: id, qty: null, unit: '', aisle: 'Autres', checked, sources: [] })
+  await old.table('local').put({ key: 'shopping', value: [item('zeste', true), item('ail', false)] })
+  old.close()
+  const db = openDb('courses-v1')
+  assert.deepEqual((await readShopping(db)).map(i => [i.id, i.checked]), [['zeste', true], ['ail', false]])
+  assert.equal(await db.local.get('shopping'), undefined)
+})
+
+test('mise à jour : ce qui était déjà arrivé dans Alexa le reste, ce qui attend encore non', async () => {
+  const old = new Dexie('courses-v1-alexa')
+  old.version(1).stores({ recipes: 'id', notes: 'id, recipeId', categories: 'id', photos: 'id, queued', local: 'key', syncMeta: 'key' })
+  const item = (id, alexa) => ({ id, key: id, name: id, plural: id, qty: null, unit: '', aisle: 'Autres', checked: true, sources: [], alexa })
+  await old.table('local').put({ key: 'shopping', value: [item('ail', 'arrive'), item('sel', 'attend')] })
+  await old.table('local').put({ key: 'alexa', value: { items: [{ id: 'attend', text: 'sel', sentAt: null }], problem: null } })
+  old.close()
+  const db = openDb('courses-v1-alexa')
+  assert.deepEqual((await readShopping(db)).map(i => !!i.arrived), [true, false])
+})
+
+const DAY = 86_400_000
+
+test('envoyé à Alexa : l’article coché disparaît trois jours après son arrivée, pas avant', async () => {
+  const db = openDb('courses-alexa-purge')
+  await addManualShoppingItem('lait', db)
+  await queueForAlexa(db)
+  // Home Assistant prend tout : le premier passage dépose, le second le constate.
+  const call = async () => ({ waiting: [] })
+  await flushAlexa(call, db)
+  await flushAlexa(call, db)
+  await addManualShoppingItem('pain', db)
+  await toggleShoppingItem((await readShopping(db)).find(i => i.name === 'pain').id, db)
+  const names = async () => (await readShopping(db)).map(i => i.name)
+
+  await dropSentShopping(db, Date.now() + 2 * DAY)
+  assert.deepEqual(await names(), ['lait', 'pain'])
+  await dropSentShopping(db, Date.now() + 4 * DAY)
+  // Le pain, coché à la main, reste.
+  assert.deepEqual(await names(), ['pain'])
+})
+
+test('pas encore arrivé dans Alexa : l’article reste, même après trois jours', async () => {
+  const db = openDb('courses-alexa-attente')
+  await addManualShoppingItem('lait', db)
+  await queueForAlexa(db)
+  await dropSentShopping(db, Date.now() + 30 * DAY)
+  assert.equal((await readShopping(db)).length, 1)
 })
