@@ -401,6 +401,8 @@ html:has(.fit) { overscroll-behavior: none; }
 .note { width: 100%; padding: 10px 14px; border-radius: 14px; background: var(--mark); color: #17251c; }
 .note p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .note small { font-size: 13px; }
+/* La note reste jaune à l'encre foncée en sombre : son champ de saisie reste clair aussi. */
+.note textarea { background: #fffdf6; border-color: #e3e6dc; }
 .source { overflow-wrap: anywhere; }
 .sheet-dock { position: sticky; bottom: 0; z-index: 2; grid-column: 1 / -1; display: flex; justify-content: center; margin: 8px -18px 0; padding: 12px 18px calc(12px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 2px solid var(--line); }
 .sheet-dock .button { width: min(100%, 340px); min-height: 52px; }
