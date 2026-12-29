@@ -1,3 +1,4 @@
+import History from '../components/History.tsx'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Back from '../components/Back.tsx'
@@ -161,6 +162,7 @@ function Sheet({ recipe }: { recipe: Recipe }) {
       </header>
 
       <div className="column aside" ref={aside}>
+        <History recipe={recipe} />
         <dl className="facts">
           <div><dt>En action</dt><dd>{recipe.prep === null ? <Missing /> : duration(recipe.prep)}</dd></div>
           <div><dt>Difficulté</dt><dd>{recipe.difficulty ?? <Missing />}</dd></div>

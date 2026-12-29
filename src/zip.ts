@@ -58,10 +58,14 @@ export async function openZip(file: Blob): Promise<Map<string, () => Promise<Arr
   for (let at = 0; at + 46 <= index.byteLength && index.getUint32(at, true) === CENTRAL;) {
     const method = index.getUint16(at + 10, true), size = index.getUint32(at + 20, true), nameSize = index.getUint16(at + 28, true), offset = index.getUint32(at + 42, true)
     const path = new TextDecoder().decode(new Uint8Array(index.buffer, at + 46, nameSize))
+    const checksum = index.getUint32(at + 16, true)
     entries.set(path, async () => {
+      if (method !== 0 && method !== DEFLATED) throw new Error('Compression inconnue')
       const head = await view(offset, offset + 30), from = offset + 30 + head.getUint16(26, true) + head.getUint16(28, true)
       const data = file.slice(from, from + size)
-      return method === DEFLATED ? new Response(data.stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer() : data.arrayBuffer()
+      const bytes = method === DEFLATED ? await new Response(data.stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer() : await data.arrayBuffer()
+      if (crc32(new Uint8Array(bytes)) !== checksum) throw new Error('Entrée ZIP endommagée')
+      return bytes
     })
     at += 46 + nameSize + index.getUint16(at + 30, true) + index.getUint16(at + 32, true)
   }

@@ -1,4 +1,6 @@
+import { remember } from './history.ts'
 import { db, type RecettesDb } from './db.ts'
+import { mergeMarks, canonical } from './sync/merge.ts'
 import type { Deleted, SyncRow, SyncTable } from './sync/merge.ts'
 import { fromBase64, takePhoto } from './sync/photos.ts'
 import { normalize } from './text.ts'
@@ -14,6 +16,7 @@ export interface Backup {
 }
 
 export interface ImportSummary {
+  missing?: number
   recipes: number
   notes: number
   categories: number
@@ -87,21 +90,26 @@ function readBook(text: string): Omit<Backup, 'photos'> & { photos: object } {
   if (!Array.isArray(data.recipes) || !Array.isArray(data.notes) || !Array.isArray(data.categories)) {
     throw new Error('La sauvegarde est incomplète ou abîmée.')
   }
+  validateBook(data.recipes, data.notes, data.categories)
   return { recipes: data.recipes as Recipe[], notes: data.notes as Note[], categories: data.categories as Category[], photos: data.photos && typeof data.photos === 'object' ? data.photos : {} }
 }
 
 /** Fusionne une sauvegarde dans la base locale : ajoute ce qui manque, même supprimé depuis, et met à jour ce qui est plus récent. */
 export async function importBackup(backup: Backup, base: RecettesDb = db): Promise<ImportSummary> {
+  validateBook(backup.recipes, backup.notes, backup.categories)
   const summary: ImportSummary = { recipes: 0, notes: 0, categories: 0, photos: 0 }
   // Les photos d'abord, une par une : une recette importée trouve ainsi toujours les siennes.
   const here = new Set(await base.photos.toCollection().primaryKeys())
+  const missing = new Set(cited(backup.recipes).filter(id => !here.has(id)))
   for (const [id, read] of backup.photos) {
     if (here.has(id)) continue
     const data = await read().catch(() => null)
     if (!data?.byteLength) continue
     await base.photos.put({ id, data, queued: 1 })
+    missing.delete(id)
     summary.photos++
   }
+  if (missing.size) summary.missing = missing.size
   await base.transaction('rw', [base.recipes, base.notes, base.categories, base.syncMeta], async () => {
     const deleted = (await base.syncMeta.get('deleted'))?.value as Deleted | undefined
     // Plus récent que sa suppression : sinon la prochaine synchronisation l'effacerait de nouveau.
@@ -114,14 +122,17 @@ export async function importBackup(backup: Backup, base: RecettesDb = db): Promi
       const existing = await base.categories.get(c.id)
       if (!existing || (c.updatedAt ?? 0) > (existing.updatedAt ?? 0)) {
         await base.categories.put(existing ? c : revived('categories', c))
-        if (!existing) summary.categories++
+        summary.categories++
       }
     }
     for (const r of backup.recipes) {
       if (!r?.id || typeof r.title !== 'string') continue
       const existing = await base.recipes.get(r.id)
-      if (!existing || (r.updatedAt ?? 0) > (existing.updatedAt ?? 0)) {
-        await base.recipes.put(existing ? r : revived('recipes', r))
+      const next = !existing ? revived('recipes', r)
+        : (r.updatedAt ?? 0) > (existing.updatedAt ?? 0) ? mergeMarks(r, existing) : mergeMarks(existing, r)
+      if (!existing || canonical(next) !== canonical(existing)) {
+        if (existing) await remember(base, existing, next)
+        await base.recipes.put(next)
         summary.recipes++
       }
     }
@@ -135,4 +146,32 @@ export async function importBackup(backup: Backup, base: RecettesDb = db): Promi
     }
   })
   return summary
+}
+
+function validateBook(recipes: Recipe[], notes: Note[], categories: Category[]) {
+  const str = (x: unknown) => typeof x === 'string'
+  const id = (x: unknown) => typeof x === 'string' && !!x.trim()
+  const ids = (xs: unknown) => Array.isArray(xs) && xs.every(id) && new Set(xs).size === xs.length
+  const num = (x: unknown) => x == null || (typeof x === 'number' && Number.isFinite(x) && x >= 0)
+  for (const rows of [recipes, notes, categories]) {
+    if (!ids(rows.map(x => x?.id)) || rows.some(x => !num(x.updatedAt))) throw new Error(INVALID)
+  }
+  for (const r of recipes) {
+    if (!id(r.title) || !str(r.category) || !str(r.source) || !Number.isFinite(r.servings) || r.servings <= 0 ||
+      ![r.prep,r.cook,r.rest,r.deletedAt,r.favoriteAt,r.cookedCount,r.lastCookedAt].every(num) ||
+      (r.favorite !== undefined && typeof r.favorite !== 'boolean') ||
+      ![null,'Facile','Moyen','Difficile'].includes(r.difficulty) || ![null,'€','€€','€€€'].includes(r.cost) ||
+      !ids(r.photos) || (r.tags !== undefined && !ids(r.tags)) || (r.cookingEvents !== undefined && !ids(r.cookingEvents)) ||
+      !Array.isArray(r.ingredients) || !ids(r.ingredients.map(i => i?.id)) ||
+      !r.ingredients.every(i => id(i.name) && str(i.unit) && str(i.plural) && typeof i.whole === 'boolean' &&
+        (i.qty === null || Number.isFinite(i.qty)) && [i.qty,i.grams,i.kcal,i.protein,i.fat,i.carbs].every(num)) ||
+      !Array.isArray(r.steps) || !ids(r.steps.map(s => s?.id)) ||
+      !r.steps.every(s => str(s.text) && num(s.minutes) && ids(s.photos) && Array.isArray(s.uses) &&
+        s.uses.every(u => r.ingredients.some(i => i.id === u?.ing) && Number.isFinite(u.share) && u.share >= 0 &&
+          [u.label,u.labelPlural].every(x => x === undefined || str(x))))) {
+      throw new Error('Recette incomplète ou abîmée — ' + (str(r.title) ? r.title : r.id))
+    }
+  }
+  if (notes.some(n => !id(n.recipeId) || !(n.stepId === null || id(n.stepId)) || !str(n.text) || !str(n.author) || !Number.isFinite(n.createdAt)) ||
+    categories.some(c => !id(c.name) || !Number.isFinite(c.order))) throw new Error(INVALID)
 }

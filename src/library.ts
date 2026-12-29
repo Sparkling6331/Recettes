@@ -30,5 +30,6 @@ export const setFavorite = (id: string, on: boolean) => editRecipe(id, r => {
 
 export const markCooked = (id: string) => editRecipe(id, r => {
   r.cookedCount = (r.cookedCount ?? 0) + 1
+  r.cookingEvents = [...(r.cookingEvents ?? []), crypto.randomUUID()]
   r.lastCookedAt = Date.now()
 })

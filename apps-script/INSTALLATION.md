@@ -45,3 +45,18 @@ Ne crée pas de nouveau déploiement : l'adresse changerait et il faudrait réin
 
 1. Exécute la fonction **changerCode** et copie le nouveau code du journal.
 2. Mets-le dans tes Réglages, puis envoie une nouvelle invitation aux personnes qui gardent l'accès.
+
+### Copie automatique du livre (facultative)
+
+Le propriétaire remplace le contenu de Code.gs dans son projet existant, enregistre et lance
+`sauvegardeHebdomadaire` une fois. Vérifier le ZIP dans Recettes/Sauvegardes en l'ouvrant
+depuis Réglages → Sauvegarde puis annuler avant de confirmer l'import.
+Dans Apps Script → Déclencheurs → Ajouter un déclencheur, sélectionner cette fonction,
+« Déclencheur temporel », puis « Minuteur hebdomadaire ». Activer les notifications d'échec.
+La fonction s'exécute sur la version enregistrée. Elle ne demande aucun nouveau droit Drive.
+
+Chaque archive conserve les recettes synchronisées (corbeille comprise), notes, catégories
+et photos référencées. Les courses, les menus locaux et les anciennes versions sont exclus.
+Les archives restent dans Drive jusqu'au nettoyage manuel, même après suppression d'une recette.
+Surveiller l'espace libre. Une photo absente ou les limites Apps Script (temps, taille de
+requête, mémoire) peuvent interrompre la création. Garder les exports manuels pour les gros livres.

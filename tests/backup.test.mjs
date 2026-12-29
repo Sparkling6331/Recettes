@@ -134,3 +134,30 @@ test('un cœur ou une cuisson ne change pas la date de la recette, une correctio
   await edit(r => { r.title = 'Autre' })
   assert.ok((await db.recipes.get(fixtures[0].id)).updatedAt > 100)
 })
+
+test('une restauration préserve le cœur, les cuissons et signale les photos manquantes', async () => {
+  const db = openDb('restauration-marques')
+  const r = fixtures[0]
+  await db.recipes.add({...r, updatedAt:100, favorite:true, favoriteAt:300, cookedCount:5})
+  const result = await importBackup({recipes:[{...r, title:'Après', updatedAt:200,cookedCount:1, photos:['absente']}],notes:[],categories:[],photos:new Map()}, db)
+  const saved = await db.recipes.get(r.id)
+  assert.deepEqual([saved.title,saved.favorite,saved.cookedCount,result.missing],['Après',true,5,1])
+  assert.equal((await db.syncMeta.get('versions/'+r.id)).value[0].title,r.title)
+})
+
+test('une recette incomplète bloque tout le fichier avant les écritures', async () => {
+  const db = openDb('restauration-invalide')
+  const bad = {id:'x', title:'Incomplète'}
+  await assert.rejects(importBackup({recipes:[fixtures[0],bad], notes:[],categories:[],photos:new Map([['p',async()=>raw([1])]])},db),/Incomplète/)
+  assert.equal(await db.photos.count(),0)
+  assert.equal(await db.recipes.count(),0)
+})
+
+test('un octet altéré dans une photo ZIP est détecté', async () => {
+  const zip = createZip()
+  zip.add('p.jpg',raw([3,5,7]))
+  const bytes = new Uint8Array(await zip.file('x.zip').arrayBuffer())
+  bytes[35] ^= 1
+  const files = await openZip(new Blob([bytes]))
+  await assert.rejects(files.get('p.jpg')(), /endommagée/)
+})

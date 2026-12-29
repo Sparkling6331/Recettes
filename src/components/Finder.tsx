@@ -53,6 +53,7 @@ export default function Finder({ filter, change, found, current }: ReturnType<ty
           </div>
           <div className="chips" role="group" aria-label="Filtres et catégories">
             <button aria-pressed={allActive} onClick={() => change({ category: null, favorites: false, quick: false, tag: null })}>Toutes</button>
+            <Link className="button plain" style={{flexShrink:0}} to="/menus">Menus</Link>
             {hasFavs && <button aria-pressed={filter.favorites} onClick={() => change({ favorites: !filter.favorites })}>♥ Favoris</button>}
             <button aria-pressed={filter.quick} onClick={() => change({ quick: !filter.quick })}>≤ 30 min</button>
             {used.map(c => <button key={c.id} aria-pressed={filter.category === c.id} onClick={() => change({ category: filter.category === c.id ? null : c.id })}>{c.name}</button>)}

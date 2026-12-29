@@ -51,6 +51,7 @@ export interface Recipe {
   /** Étiquettes libres (ex. Végétarien, Rapide, Hiver). */
   tags?: string[]
   cookedCount?: number
+  cookingEvents?: string[]
   lastCookedAt?: number
 }
 

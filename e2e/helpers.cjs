@@ -12,7 +12,7 @@ async function start() {
   const { loadScript, memoryList, memoryStore } = await import('../tests/helpers/script.mjs')
   const server = await preview({ preview: { port: 0 }, logLevel: 'silent' })
   const site = server.resolvedUrls.local[0]
-  const browser = await chromium.launch()
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
   mkdirSync(captures, { recursive: true })
 
   /** Un téléphone neuf, relié (ou non) au vrai code du script sur un Drive en mémoire. */

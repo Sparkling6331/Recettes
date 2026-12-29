@@ -18,17 +18,22 @@ export function emptyPer<T>(make: () => T): Record<SyncTable, T> {
 }
 
 /** Ce qu'un simple appui change. Daté à part, pour ne jamais écraser la correction qu'un autre fait à la recette. */
-export const MARKS: ReadonlySet<string> = new Set(['favorite', 'favoriteAt', 'cookedCount', 'lastCookedAt'] satisfies (keyof Recipe)[])
+export const MARKS: ReadonlySet<string> = new Set(['favorite', 'favoriteAt', 'cookedCount', 'cookingEvents', 'lastCookedAt'] satisfies (keyof Recipe)[])
 
 /** `row` a le contenu le plus récent ; `other` peut avoir un cœur ou une cuisson plus récents. */
-function mergeMarks(row: Recipe, other: Recipe): Recipe {
+export function mergeMarks(row: Recipe, other: Recipe): Recipe {
   const out = { ...row }
   if ((other.favoriteAt ?? 0) > (row.favoriteAt ?? 0)) {
     out.favoriteAt = other.favoriteAt
     if (other.favorite) out.favorite = true
     else delete out.favorite
   }
-  const cooked = Math.max(row.cookedCount ?? 0, other.cookedCount ?? 0), last = Math.max(row.lastCookedAt ?? 0, other.lastCookedAt ?? 0)
+  // Les anciennes versions ne connaissent que le total. Chaque nouvelle cuisson a son propre identifiant.
+  const events = [...new Set([...(row.cookingEvents ?? []), ...(other.cookingEvents ?? [])])].sort()
+  if (events.length) out.cookingEvents = events
+  const legacy = (r: Recipe) => Math.max(0, (r.cookedCount ?? 0) - (r.cookingEvents?.length ?? 0))
+  const cooked = Math.max(legacy(row), legacy(other)) + events.length
+  const last = Math.max(row.lastCookedAt ?? 0, other.lastCookedAt ?? 0)
   if (cooked) out.cookedCount = cooked
   if (last) out.lastCookedAt = last
   return out

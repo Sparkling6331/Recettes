@@ -314,3 +314,29 @@ function drive_(method, url, type, payload, absentIsNull) {
   if (status >= 300) throw new Error('Drive a répondu ' + status + ' : ' + answer.getContentText().slice(0, 300));
   return answer;
 }
+
+// À programmer depuis Déclencheurs. Jamais exposé par doPost.
+function sauvegardeHebdomadaire() {
+  var store = driveStore_();
+  if (!store.rev()) return;
+  var data = JSON.parse(store.read());
+  if (data.app !== 'recettes' || [1, 2].indexOf(data.version) < 0) throw new Error('Format de base inconnu');
+  var tables = data.tables;
+  var book = { app: 'recettes-backup', version: 2, exportedAt: new Date().toISOString(),
+    recipes: tables.recipes, notes: tables.notes, categories: tables.categories };
+  var files = [Utilities.newBlob(JSON.stringify(book), 'application/json', 'recettes.json')];
+  var ids = new Set();
+  book.recipes.forEach(function (r) {
+    r.photos.forEach(function (id) { ids.add(id); });
+    r.steps.forEach(function (s) { s.photos.forEach(function (id) { ids.add(id); }); });
+  });
+  ids.forEach(function (id) {
+    if (!isPhotoId_(id)) throw new Error('Référence photo invalide');
+    var photo = store.photoGet(id);
+    if (!photo) throw new Error('Photo manquante ' + id);
+    files.push(Utilities.newBlob(Utilities.base64Decode(photo), 'image/jpeg', 'photos/' + id + '.jpg'));
+  });
+  var folder = folder_('ARCHIVES', 'Sauvegardes', folder_('FOLDER', 'Recettes', null));
+  var name = 'recettes-' + book.exportedAt.slice(0, 10) + '.zip';
+  create_(name, 'application/zip', folder, Utilities.base64Encode(Utilities.zip(files).getBytes()));
+}
