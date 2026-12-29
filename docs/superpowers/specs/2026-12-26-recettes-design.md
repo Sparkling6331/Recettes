@@ -152,7 +152,7 @@ Un site qui refuse la lecture par l'IA : on colle le texte de la page. La photo 
 
 Un script Google, déployé en application web par la personne propriétaire (« exécuter en tant que moi », accès « tout le monde »). Il range tout dans un dossier **Recettes** de son Drive : `recettes-data.json` et un sous-dossier `photos`. Son code est dans le dépôt (`apps-script/`), lisible avant de l'autoriser.
 
-Il ne sait faire que : lire la base et son numéro de révision, l'enregistrer, ajouter une photo, lire une photo, mettre une photo à la corbeille. La fusion reste dans l'app : le script refuse un enregistrement si la révision a changé entre-temps (avec un verrou), et l'app relit, fusionne et recommence.
+Il ne sait faire que : lire la base et son numéro de révision, l'enregistrer, ajouter une photo, lire une photo, mettre une photo à la corbeille, et garder les articles en route vers Alexa. La fusion reste dans l'app : le script refuse un enregistrement si la révision a changé entre-temps (avec un verrou), et l'app relit, fusionne et recommence.
 
 ### Accès
 
@@ -181,6 +181,24 @@ Un lien entre les deux apps n'est pas fiable : sur iPhone, une app installée et
 2. `manger`, écran Recettes : nouveau bouton **Coller une recette**, qui crée la recette et l'aliment associé.
 
 Un ingrédient sans macros ou sans poids est signalé avant la copie. Cette partie demande une petite modification de `manger`, avec nouvelle version.
+
+## Envoi des courses à Alexa
+
+Amazon n'ouvre plus les listes Alexa aux autres applications ; Home Assistant y accède par son intégration Alexa Devices.
+
+Approches comparées :
+- **Par le script Google (retenue)** : l'app dépose, Home Assistant vient chercher. Rien à ouvrir sur Internet, aucun réglage par appareil, et une confirmation de l'arrivée. Jusqu'à 5 minutes de délai.
+- Par une adresse de Home Assistant : immédiat, mais il faut une adresse `https` permanente (un site sécurisé ne peut pas appeler une adresse `http` locale).
+
+Règles :
+- Dans un seul sens, de Recettes vers Alexa. Au magasin, la liste à suivre est celle d'Alexa.
+- « Envoyer à Alexa » coche les articles : seul un nouveau besoin repart. Le bouton n'apparaît que sur un appareil relié à la base.
+- Ce qui n'a pas pu partir reste sur l'appareil et repart à l'ouverture suivante, au retour du réseau, ou dans la minute si l'app reste ouverte.
+- Un article a un identifiant : renvoyé après une réponse perdue, il n'arrive qu'une fois.
+- Home Assistant a son propre code, limité à la prise des articles.
+- Le script 1 suffit au partage des recettes : seul cet envoi demande le script 2, et l'app le dit.
+
+Installation : `apps-script/ALEXA.md`.
 
 ## À ta charge (guidé pas à pas)
 

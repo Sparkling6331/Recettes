@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { queueForAlexa, useOutbox, type Outbox } from '../alexa.ts'
 import Back from '../components/Back.tsx'
 import { confirm, toast } from '../messages.ts'
 import { shareText } from '../share.ts'
@@ -15,9 +16,22 @@ import {
   removeShoppingItem,
   toggleShoppingItem,
 } from '../shopping.ts'
+import { getLink } from '../sync/invitation.ts'
+import { sendToAlexa } from '../sync/sync.ts'
+
+/** Au-delà, Home Assistant aurait dû passer plusieurs fois. */
+const LATE = 20 * 60_000
+
+function describeOutbox({ items, problem }: Outbox): string {
+  const n = items.length, some = n === 1 ? '1 article' : `${n} articles`
+  if (problem) return `${problem} ${n === 1 ? 'L’article reste en attente et repartira' : `Les ${n} articles restent en attente et repartiront`} à la prochaine ouverture.`
+  const late = items.some(i => i.sentAt !== null && Date.now() - i.sentAt > LATE)
+  return `${some} en attente d’Alexa. ${late ? 'Home Assistant ne vient pas les chercher : vérifie qu’il est allumé.' : 'Home Assistant passe toutes les 5 minutes.'}`
+}
 
 export default function ShoppingPage() {
   const items = useLiveQuery(() => readShopping()) ?? []
+  const outbox = useOutbox(), onTheWay = new Set(outbox.items.map(i => i.id))
   const [draft, setDraft] = useState('')
 
   useEffect(() => { document.title = 'Courses · Recettes' }, [])
@@ -29,6 +43,14 @@ export default function ShoppingPage() {
     e.preventDefault()
     if (!draft.trim()) return
     if (await addManualShoppingItem(draft)) setDraft('')
+  }
+
+  async function toAlexa() {
+    const n = await queueForAlexa()
+    toast(n === 1 ? '1 article part vers Alexa' : `${n} articles partent vers Alexa`)
+    // Un envoi déjà en cours est parti sans ces articles : il en faut un autre.
+    await sendToAlexa()
+    await sendToAlexa()
   }
 
   async function shareList() {
@@ -61,6 +83,8 @@ export default function ShoppingPage() {
         />
         <button className="button" disabled={!draft.trim()}>Ajouter</button>
       </form>
+      {getLink() && remaining > 0 && <button className="button plain" onClick={toAlexa}>Envoyer à Alexa</button>}
+      <p className={outbox.problem ? 'bad' : 'soft'} role="status" hidden={!outbox.items.length}>{outbox.items.length > 0 && describeOutbox(outbox)}</p>
 
       {items.length === 0 ? (
         <section className="card">
@@ -87,6 +111,7 @@ export default function ShoppingPage() {
                           <span className="shopping-body">
                             <strong>{amount && <b>{amount}</b>} {label}</strong>
                             {item.sources.length > 0 && <small>{item.sources.join(' · ')}</small>}
+                            {item.alexa && <small>{onTheWay.has(item.alexa) ? 'En attente d’Alexa' : 'Dans Alexa'}</small>}
                           </span>
                         </button>
                         <button className="icon" onClick={() => removeShoppingItem(item.id)} aria-label={`Retirer ${label}`}>✕</button>

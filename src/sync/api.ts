@@ -1,15 +1,17 @@
 import type { Link } from './invitation.ts'
 
+/** Le script 2 ajoute l'envoi à Alexa. Le partage des recettes marche encore avec le 1. */
 export const EXPECTED_SCRIPT = 1
 const TIMEOUT = 30_000
 
-export type ApiErrorKind = 'code' | 'conflict' | 'invalid' | 'missing' | 'failure' | 'outdated' | 'unreachable'
+export type ApiErrorKind = 'code' | 'conflict' | 'invalid' | 'missing' | 'home' | 'failure' | 'outdated' | 'unreachable'
 
 const MESSAGES: Record<ApiErrorKind, string> = {
   code: 'Le code familial est refusé. Demande une nouvelle invitation.',
   conflict: 'Un autre appareil vient d’enregistrer.',
   invalid: 'Le script a refusé la demande.',
   missing: 'Cette photo n’est plus dans le Drive.',
+  home: 'Home Assistant n’est pas encore relié au script Google.',
   failure: 'Le script Google a rencontré une erreur. Réessaie dans un instant.',
   outdated: 'Le script est trop ancien : mets-le à jour.',
   unreachable: 'Le script est injoignable. Vérifie la connexion et l’adresse.',

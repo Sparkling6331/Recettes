@@ -9,6 +9,16 @@ export function loadScript() {
   return (req, env) => JSON.parse(JSON.stringify(context.handle(req, env)))
 }
 
+/** Les articles pour Alexa en mémoire, avec la même interface que articleList_() dans Code.gs. */
+export function memoryList() {
+  const rows = new Map()
+  return {
+    all: () => Object.fromEntries(rows),
+    put(articles) { for (const id in articles) rows.set(id, articles[id]) },
+    remove(ids) { ids.forEach(id => rows.delete(id)) },
+  }
+}
+
 /** Un Drive en mémoire, avec la même interface que driveStore() dans Code.gs. */
 export function memoryStore() {
   let data = null, n = 0
