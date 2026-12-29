@@ -5,7 +5,7 @@ Livre de recettes familial, sur téléphone : <https://sparkling6331.github.io/R
 - Importer une recette depuis un site, une photo ou un texte, avec l'aide de Claude ou ChatGPT par copier-coller
 - Quantités recalculées selon le nombre de personnes, dans la liste et dans le texte des étapes
 - Mode cuisine : une étape par écran, minuteurs, écran allumé
-- Favoris, étiquettes, liste de courses par rayon, partage, impression et sauvegarde dans un fichier
+- Favoris, étiquettes, liste de courses par rayon commune à la famille (ce qui est arrivé dans Alexa s’efface après trois jours), partage, impression et sauvegarde dans un fichier
 - Notes et photos, sur la recette et sur chaque étape
 - Base partagée en famille, dans le Drive d'une seule personne ; l'app marche aussi seule et hors ligne
 

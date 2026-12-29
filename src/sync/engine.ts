@@ -2,7 +2,7 @@ import Dexie from 'dexie'
 import { emptyBin, fromSync, seedCategories, type RecettesDb } from '../db.ts'
 import type { Recipe } from '../types.ts'
 import { ApiError, type ApiErrorKind } from './api.ts'
-import { canonical, detectDeletions, emptyPer, forUpload, knownRows, mergeSnapshots, parseSnapshot, SYNC_TABLES, type Deleted, type Known, type Snapshot, type SyncRow, type Tables } from './merge.ts'
+import { canonical, detectDeletions, emptyPer, forUpload, knownRows, mergeSnapshots, parseSnapshot, SNAPSHOT_VERSION, SYNC_TABLES, type Deleted, type Known, type Snapshot, type SyncRow, type Tables } from './merge.ts'
 import { toBase64, type CallScript } from './photos.ts'
 
 export type SyncStatus = 'local' | 'syncing' | 'ok' | 'offline' | 'unreachable' | 'refused' | 'outdated' | 'error'
@@ -13,7 +13,7 @@ const STATUS: Partial<Record<ApiErrorKind, SyncStatus>> = { code: 'refused', out
 const ATTEMPTS = 5
 
 const citedPhotos = (recipes: Recipe[]) => new Set(recipes.flatMap(r => [...r.photos, ...r.steps.flatMap(s => s.photos)]))
-const emptySnapshot = (): Snapshot => ({ app: 'recettes', version: 1, tables: emptyPer(() => []) as Tables, deleted: emptyPer(() => ({})) })
+const emptySnapshot = (): Snapshot => ({ app: 'recettes', version: SNAPSHOT_VERSION, tables: emptyPer(() => []) as Tables, deleted: emptyPer(() => ({})) })
 
 /** Échange la base et les photos d'un appareil avec le script. `getCall` rend null sans invitation. */
 export function createEngine(db: RecettesDb, getCall: () => CallScript | null, saved: Pick<SyncState, 'pending' | 'lastSync'> = { pending: false, lastSync: null }) {
@@ -41,10 +41,10 @@ export function createEngine(db: RecettesDb, getCall: () => CallScript | null, s
   async function mergeLocal(remote: Snapshot | null): Promise<Snapshot> {
     return db.transaction('rw', [...tables, db.syncMeta], async () => {
       fromSync.add(Dexie.currentTransaction)
-      const local = { recipes: await db.recipes.toArray(), notes: await db.notes.toArray(), categories: await db.categories.toArray() }
+      const local = { recipes: await db.recipes.toArray(), notes: await db.notes.toArray(), categories: await db.categories.toArray(), shopping: await db.shopping.toArray() }
       const known = await meta<Partial<Known>>('known', {})
       const deleted = detectDeletions(local, known, await meta<Deleted>('deleted', emptyPer(() => ({}))), Date.now())
-      let merged: Snapshot = { app: 'recettes', version: 1, tables: local, deleted }
+      let merged: Snapshot = { app: 'recettes', version: SNAPSHOT_VERSION, tables: local, deleted }
 
       // Les photos que cet appareil vient de retirer : à lui de les mettre à la corbeille.
       const here = citedPhotos(local.recipes)
@@ -169,7 +169,8 @@ export function createEngine(db: RecettesDb, getCall: () => CallScript | null, s
       fromSync.add(Dexie.currentTransaction)
       await db.syncMeta.clear()
       if (mode === 'replace') {
-        for (const table of [...tables, db.photos]) await table.clear()
+        // La liste de courses reste : elle rejoint celle de la famille.
+        for (const table of [...tables.filter(t => t.name !== 'shopping'), db.photos]) await table.clear()
         await db.categories.bulkAdd(seedCategories())
       } else await db.photos.toCollection().modify({ queued: 1 })
     })

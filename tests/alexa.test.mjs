@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { openDb } from '../src/db.ts'
-import { alexaText, flushAlexa, forgetAlexa, queueForAlexa, readOutbox } from '../src/alexa.ts'
+import { alexaStatus, alexaText, flushAlexa, forgetAlexa, queueForAlexa, readOutbox } from '../src/alexa.ts'
 import { addManualShoppingItem, readShopping, toggleShoppingItem } from '../src/shopping.ts'
 import { ApiError } from '../src/sync/api.ts'
 import { loadScript, memoryList, memoryStore } from './helpers/script.mjs'
@@ -107,4 +107,19 @@ test('un nom très long reste accepté par le script, quantité comprise', () =>
   const text = alexaText({ name: 'a'.repeat(300), plural: '', qty: 200, unit: 'g' })
   assert.equal(text.length, 200)
   assert.ok(text.endsWith('a (200 g)'))
+})
+
+test('un autre téléphone ne dit « Dans Alexa » que si l’article y est arrivé', async () => {
+  const { db, flush, take, done } = await kitchen('Pain')
+  const elsewhere = async () => alexaStatus((await readShopping(db))[0], new Set())
+  const here = async () => alexaStatus((await readShopping(db))[0], new Set((await readOutbox(db)).items.map(i => i.id)))
+  assert.equal(await here(), null)
+  await queueForAlexa(db)
+  await flush()
+  assert.deepEqual([await here(), await elsewhere()], ['En attente d’Alexa', 'Envoi à Alexa demandé'])
+  done(take().map(a => a.id))
+  await flush()
+  assert.deepEqual([await here(), await elsewhere()], ['Dans Alexa', 'Dans Alexa'])
+  await toggleShoppingItem((await readShopping(db))[0].id, db)
+  assert.equal(await elsewhere(), null)
 })

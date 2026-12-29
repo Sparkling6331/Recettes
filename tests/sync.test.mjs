@@ -5,6 +5,7 @@ import { deleteRecipe, KEPT_DAYS, openDb, restoreRecipe, trashRecipe } from '../
 import { readLibrary } from '../src/library.ts'
 import { ApiError } from '../src/sync/api.ts'
 import { saveEdit } from '../src/saveEdit.ts'
+import { addManualShoppingItem, clearCheckedShopping, dropSentShopping, readShopping, removeShoppingItem, toggleShoppingItem } from '../src/shopping.ts'
 import { createEngine } from '../src/sync/engine.ts'
 import { loadPhoto, storePhoto } from '../src/sync/photos.ts'
 import { loadScript, memoryStore } from './helpers/script.mjs'
@@ -301,4 +302,75 @@ test('corbeille : un appareil jamais relié l’efface aussi après le délai', 
   a.net.unlinked = true
   await a.db.recipes.bulkAdd([recipe('r1', { deletedAt: 1 }), recipe('r2')]); await a.sync()
   assert.deepEqual(await a.ids(), ['r2'])
+})
+
+const list = async d => (await readShopping(d.db)).map(i => [i.name, i.checked])
+const idOf = async (d, name) => (await readShopping(d.db)).find(i => i.name === name).id
+
+test('courses : réunies au premier échange, puis chaque coche est gardée', async () => {
+  const { a, b, store } = pair()
+  await addManualShoppingItem('lait', a.db); await addManualShoppingItem('pain', b.db)
+  await a.sync(); await b.sync(); await a.sync()
+  assert.equal((await list(a)).length, 2)
+  assert.equal(JSON.parse(store.read()).version, 2)
+  await toggleShoppingItem(await idOf(a, 'lait'), a.db)
+  await toggleShoppingItem(await idOf(b, 'pain'), b.db)
+  await a.sync(); await b.sync(); await a.sync()
+  for (const d of [a, b]) assert.deepEqual((await list(d)).map(x => x[1]), [true, true])
+})
+
+test('courses : un article retiré ne revient pas d’un appareil hors ligne', async () => {
+  const { a, b } = pair()
+  await addManualShoppingItem('lait', a.db); await a.sync(); await b.sync()
+  assert.equal((await list(b)).length, 1)
+  b.net.offline = true
+  await removeShoppingItem(await idOf(a, 'lait'), a.db); await a.sync(); await b.sync()
+  b.net.offline = false; await b.sync(); await a.sync()
+  assert.deepEqual([await list(a), await list(b)], [[], []])
+})
+
+test('courses : « repartir de la base » garde la liste de l’appareil', async () => {
+  const { a, b } = pair()
+  await addManualShoppingItem('lait', a.db); await a.sync()
+  await addManualShoppingItem('pain', b.db)
+  await b.engine.prepareJoin('replace'); await b.sync()
+  assert.equal((await list(b)).length, 2)
+})
+
+/** « lait » acheté, et vu comme tel par les deux appareils. */
+async function bought() {
+  const both = pair(), { a, b } = both
+  await addManualShoppingItem('lait', a.db)
+  await toggleShoppingItem(await idOf(a, 'lait'), a.db)
+  await a.sync(); await b.sync()
+  return both
+}
+
+test('courses : un article redemandé survit à « retirer les cochés » fait ailleurs au même moment', async () => {
+  const { a, b } = await bought()
+  await addManualShoppingItem('lait', a.db)
+  await clearCheckedShopping(b.db)
+  await a.sync(); await b.sync(); await a.sync()
+  assert.deepEqual([await list(a), await list(b)], [[['lait', false]], [['lait', false]]])
+})
+
+test('courses : un retrait des cochés envoyé tard n’efface pas ce qui a été redemandé entre-temps', async () => {
+  const { a, b } = await bought()
+  await clearCheckedShopping(b.db)
+  await addManualShoppingItem('lait', a.db); await a.sync()
+  await new Promise(r => setTimeout(r, 5))
+  await b.sync(); await a.sync()
+  assert.deepEqual([await list(a), await list(b)], [[['lait', false]], [['lait', false]]])
+})
+
+test('courses : un article décoché hors ligne survit au nettoyage fait ailleurs', async () => {
+  const { a, b } = await bought()
+  await a.db.shopping.toCollection().modify({ alexa: 'envoi', arrived: true })
+  await a.sync(); await b.sync()
+  // B en a de nouveau besoin ; A, qui ne le sait pas, fait le ménage plus tard.
+  await toggleShoppingItem(await idOf(b, 'lait'), b.db)
+  await new Promise(r => setTimeout(r, 5))
+  await dropSentShopping(a.db, Date.now() + 4 * 86_400_000)
+  await a.sync(); await b.sync(); await a.sync()
+  assert.deepEqual([await list(a), await list(b)], [[['lait', false]], [['lait', false]]])
 })

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { queueForAlexa, useOutbox, type Outbox } from '../alexa.ts'
+import { alexaStatus, queueForAlexa, useOutbox, type Outbox } from '../alexa.ts'
 import Back from '../components/Back.tsx'
 import { confirm, toast } from '../messages.ts'
 import { shareText } from '../share.ts'
@@ -60,7 +60,7 @@ export default function ShoppingPage() {
   }
 
   async function clearAll() {
-    if (!await confirm('Vider la liste de courses ?', 'Tous les articles seront supprimés de cet appareil.', 'Vider')) return
+    if (!await confirm('Vider la liste de courses ?', getLink() ? 'Tous les articles seront supprimés pour toute la famille.' : 'Tous les articles seront supprimés de cet appareil.', 'Vider')) return
     await clearAllShopping()
     toast('Liste vidée')
   }
@@ -111,7 +111,7 @@ export default function ShoppingPage() {
                           <span className="shopping-body">
                             <strong>{amount && <b>{amount}</b>} {label}</strong>
                             {item.sources.length > 0 && <small>{item.sources.join(' · ')}</small>}
-                            {item.alexa && <small>{onTheWay.has(item.alexa) ? 'En attente d’Alexa' : 'Dans Alexa'}</small>}
+                            {item.alexa && <small>{alexaStatus(item, onTheWay)}</small>}
                           </span>
                         </button>
                         <button className="icon" onClick={() => removeShoppingItem(item.id)} aria-label={`Retirer ${label}`}>✕</button>
