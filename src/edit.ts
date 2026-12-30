@@ -63,6 +63,7 @@ export function replaceRecipe(old: Recipe, next: Recipe): Recipe {
     ...(old.favorite && { favorite: true }),
     ...(old.favoriteAt && { favoriteAt: old.favoriteAt }),
     ...(old.cookedCount && { cookedCount: old.cookedCount }),
+    ...(old.cookingEvents && { cookingEvents: old.cookingEvents }),
     ...(old.lastCookedAt && { lastCookedAt: old.lastCookedAt }),
     ...(!next.tags?.length && old.tags?.length && { tags: old.tags }),
     photos: [...new Set([...old.photos, ...next.photos, ...old.steps.flatMap(s => s.photos)])],

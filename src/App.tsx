@@ -14,6 +14,7 @@ const CookPage = lazy(() => import('./pages/Cook.tsx'))
 const EditPage = lazy(() => import('./pages/Edit.tsx'))
 const ImportPage = lazy(() => import('./pages/Import.tsx'))
 const Settings = lazy(() => import('./pages/Settings.tsx'))
+const Planner = lazy(() => import('./pages/Planner.tsx'))
 const ShoppingPage = lazy(() => import('./pages/Shopping.tsx'))
 
 function Layout() {
@@ -40,6 +41,7 @@ const router = createHashRouter([
   { element: <Layout />, errorElement: <Broken />, children: [
     { path: '/r/:id', element: <RecipePage /> },
     { path: '/cuisine/:id', element: <CookPage /> },
+    { path: '/menus', element: <Planner /> },
     { path: '/courses', element: <ShoppingPage /> },
     { path: '/importer', element: <ImportPage /> },
     { path: '/nouvelle', element: <EditPage key="new" /> },

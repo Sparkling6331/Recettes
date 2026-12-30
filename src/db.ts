@@ -1,3 +1,4 @@
+import { historyKey } from './history.ts'
 import Dexie, { type Table, type Transaction } from 'dexie'
 import { canonical, MARKS, SYNC_TABLES, type SyncRow } from './sync/merge.ts'
 import type { Outbox } from './alexa.ts'
@@ -92,13 +93,13 @@ export const binDays = (recipe: Recipe, now: number) => Math.ceil((recipe.delete
 
 /** Supprime pour de bon, sans retour possible. */
 export async function deleteRecipe(id: string, base = db): Promise<void> {
-  await base.transaction('rw', base.recipes, base.notes, () => erase([id], base))
+  await base.transaction('rw', base.recipes, base.notes, base.syncMeta, () => erase([id], base))
 }
 
 /** Efface ce qui a dépassé le délai. À n'appeler qu'une fois à jour : la recette a pu être restaurée ailleurs. */
 export async function emptyBin(base = db): Promise<void> {
   const limit = Date.now() - KEPT_DAYS * DAY
-  await base.transaction('rw', base.recipes, base.notes, async () => {
+  await base.transaction('rw', base.recipes, base.notes, base.syncMeta, async () => {
     const old = await base.recipes.filter(r => r.deletedAt !== undefined && r.deletedAt < limit).primaryKeys()
     if (old.length) await erase(old, base)
   })
@@ -106,5 +107,6 @@ export async function emptyBin(base = db): Promise<void> {
 
 async function erase(ids: string[], base: RecettesDb): Promise<void> {
   await base.recipes.bulkDelete(ids)
+  await base.syncMeta.bulkDelete(ids.map(historyKey))
   await base.notes.where('recipeId').anyOf(ids).delete()
 }

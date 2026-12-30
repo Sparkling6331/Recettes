@@ -1,3 +1,4 @@
+import { remember } from './history.ts'
 import { db } from './db.ts'
 import { canonical } from './sync/merge.ts'
 import type { Recipe, Step } from './types.ts'
@@ -46,13 +47,14 @@ export function mergeEdit(base: Recipe, mine: Recipe, now: Recipe, prefer: 'mine
 
 /** Enregistre une saisie commencée sur `base` (null : nouvelle recette). `recipe` est null s'il faut d'abord trancher les conflits. */
 export async function saveEdit(base: Recipe | null, mine: Recipe, prefer: 'mine' | 'theirs' | null, store = db): Promise<{ recipe: Recipe | null; conflicts: string[] }> {
-  return store.transaction('rw', store.recipes, store.photos, async () => {
+  return store.transaction('rw', store.recipes, store.photos, store.syncMeta, async () => {
     const now = base && await store.recipes.get(base.id)
     if (now) {
       const { recipe, conflicts } = mergeEdit(base, mine, now, prefer ?? undefined)
       if (conflicts.length && !prefer) return { recipe: null, conflicts }
       // Mise à la corbeille pendant la saisie : l'enregistrer la remet dans le livre.
       delete recipe.deletedAt
+      await remember(store, now, recipe)
       await store.recipes.put(recipe)
       return { recipe, conflicts }
     }

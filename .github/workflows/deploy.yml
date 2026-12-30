@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   verifier:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,6 +24,9 @@ jobs:
       - run: npm test
       - run: npm run lint
       - run: npm run build
+      - run: npm install --prefix "$RUNNER_TEMP/browser" playwright@1.56.1
+      - run: "$RUNNER_TEMP/browser/node_modules/.bin/playwright install --with-deps chromium"
+      - run: NODE_PATH="$RUNNER_TEMP/browser/node_modules" node --test --test-concurrency=2 e2e/*.test.cjs
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'push'
         with:

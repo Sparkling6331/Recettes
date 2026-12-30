@@ -1,0 +1,23 @@
+const { test } = require('node:test')
+const { start, recipes } = require('./helpers.cjs')
+
+test('menus sur mobile, conservation des portions et courses', async t => {
+  const app = await start()
+  t.after(() => app.stop())
+  const p = await app.phone()
+  const {page} = p
+  await app.open(page,{recipes})
+  await page.getByRole('link',{name:'Menus'}).click()
+  await page.getByLabel('Ingrédients recherchés').fill('aubergine')
+  await page.getByRole('link',{name:recipes[0].title}).first().waitFor()
+  await page.getByLabel('Midi').first().selectOption(recipes[0].id)
+  await page.getByLabel('Personnes').first().selectOption('8')
+  await page.reload()
+  await page.getByLabel('Personnes').first().waitFor()
+  await p.shot('menus')
+  await page.getByRole('button',{name:'Ajouter aux courses'}).click()
+  await page.getByRole('button',{name:'Ajouter',exact:true}).click()
+  await page.getByText('Courses ajoutées').waitFor()
+  await page.getByRole('link',{name:'Voir les courses'}).click()
+  await page.getByText(/aubergine/i).first().waitFor()
+})

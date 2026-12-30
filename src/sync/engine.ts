@@ -1,3 +1,4 @@
+import { historyKey, remember } from '../history.ts'
 import Dexie from 'dexie'
 import { emptyBin, fromSync, seedCategories, type RecettesDb } from '../db.ts'
 import type { Recipe } from '../types.ts'
@@ -53,6 +54,12 @@ export function createEngine(db: RecettesDb, getCall: () => CallScript | null, s
 
       if (remote) {
         merged = mergeSnapshots(merged, remote)
+        const winners = new Map(merged.tables.recipes.map(r => [r.id, r]))
+        await db.syncMeta.bulkDelete(local.recipes.filter(r => !winners.has(r.id)).map(r => historyKey(r.id)))
+        for (const candidate of [...local.recipes, ...remote.tables.recipes]) {
+          const winner = winners.get(candidate.id)
+          if (winner && winner !== candidate && candidate.updatedAt !== undefined) await remember(db, candidate, winner)
+        }
         for (const t of SYNC_TABLES) {
           const mine: SyncRow[] = local[t], next: SyncRow[] = merged.tables[t]
           const before = new Map(mine.map(r => [r.id, canonical(r)]))

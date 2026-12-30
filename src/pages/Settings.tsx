@@ -73,6 +73,7 @@ export default function Settings() {
 }
 
 function BackupCard() {
+  const [report, setReport] = useState('')
   const [busy, setBusy] = useState('')
   const [ready, setReady] = useState<Exported | null>(null)
   const [error, setError] = useState('')
@@ -92,6 +93,7 @@ function BackupCard() {
 
   async function restoreFile(file?: File) {
     if (!file) return
+    setReport('')
     setBusy('Import…')
     setError('')
     try {
@@ -103,13 +105,16 @@ function BackupCard() {
         'Importer',
       )) return
       const done = await importBackup(parsed)
-      toast(done.recipes ? `${done.recipes} ${done.recipes > 1 ? 'recettes importées' : 'recette importée'}` : 'Tout était déjà à jour')
+      setReady(null)
+      setReport(`Recettes · ${done.recipes} — Notes · ${done.notes} — Catégories · ${done.categories} — Photos récupérées · ${done.photos} — Photos manquantes · ${done.missing ?? 0}`)
+      toast(done.recipes ? `${done.recipes} ${done.recipes > 1 ? 'recettes importées' : 'recette importée'}` : 'Import terminé')
     } catch (e) { setError(e instanceof Error ? e.message : 'Sauvegarde illisible.') } finally { setBusy('') }
   }
 
   return (
     <details className="card">
       <summary><h2>Sauvegarde</h2></summary>
+      {report && <p role="status">{report}</p>}
       <p className="soft">Exporte une copie complète de ton livre dans un fichier ZIP : les recettes, les notes, les catégories, et chaque photo rangée au nom de sa recette. Ou restaure un fichier existant.</p>
       {ready ? <>
         <p>{ready.recipes} {ready.recipes > 1 ? 'recettes' : 'recette'} et {ready.photos} {ready.photos > 1 ? 'photos' : 'photo'}.</p>
