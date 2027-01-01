@@ -72,6 +72,11 @@ test('restes, génération et lecture de la première étape',async t=>{
   await page.getByText('Écouter l’étape').click()
   await page.waitForFunction(()=>window.spoken?.length>0)
   await page.getByText('Arrêter la lecture').click()
+  await page.goto(app.site+'#/cuisine/'+recipes[0].id+'?p=2&e=2')
+  await page.waitForFunction(()=>document.querySelector('.step .big')?.textContent.replace(/\s+/g,' ').includes('1 c. à s.'))
+  await page.getByText('Écouter l’étape').click()
+  await page.waitForFunction(()=>window.spoken?.includes('une cuillère à soupe d’huile d’olive'))
+  await page.getByText('Arrêter la lecture').click()
 })
 
 test('fermer les filtres au toucher, même après défilement et sans résultat', async t => {
