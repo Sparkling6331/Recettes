@@ -691,7 +691,7 @@ details.card > summary { font-weight: 600; min-height: 28px; overflow-wrap: anyw
 .rankings > div { border-top:1px solid var(--line); padding:10px 0; }
 .planner select { max-width:100%; text-overflow:ellipsis; }
 .planner input { min-width:0; }
-.daily h1:first-letter { text-transform: uppercase; }
+.daily-brand p:first-letter { text-transform: uppercase; }
 .daily-row { display:flex; gap:14px; align-items:center; font-weight:600; text-decoration:none; color:inherit; }
 .daily-row .plate { width:64px; height:64px; flex:none; border-radius:16px; }
 .daily-row strong { font:700 21px/1.2 var(--display); }
@@ -723,3 +723,21 @@ details.card > summary { font-weight: 600; min-height: 28px; overflow-wrap: anyw
 .voice-words { gap: 5px; max-height: 132px; overflow-y: auto; }
 .voice-words button { padding: 8px; min-height: 40px; border-radius: 12px; background: var(--card); max-width: 100%; }
 .voice-words [aria-pressed=true] { outline: 2px solid currentColor; outline-offset: -2px; }
+
+.daily-brand { display: flex; align-items: center; gap: 14px; padding-block: 8px; }
+.daily-brand img { width: clamp(56px, 18vw, 72px); height: auto; border-radius: 26%; }
+.daily-brand h1 { font-size: clamp(32px, 10vw, 42px); letter-spacing: -.04em; }
+.daily-brand p { color: var(--soft); font-weight: 600; }
+.daily-brand a { display: grid; place-items: center; margin-left: auto; min-width: 44px; height: 44px; border-radius: 50%; background: var(--inset); }
+.daily-nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.daily-nav a { position: relative; display: grid; justify-items: center; gap: 8px; padding: 16px 0; background: var(--tile-1); color: #17251c; font: 700 17px/1.2 var(--display); text-decoration: none; border-radius: var(--radius); }
+.daily-nav a:nth-child(2) { background: var(--tile-2); }
+.daily-nav a:last-child { background: var(--tile-3); }
+.daily-nav span { position: absolute; top: 6px; right: 6px; min-width: 22px; background: #17251c; color: white; font: 700 13px/22px var(--body); text-align: center; padding-inline: 5px; border-radius: 18px; }
+.daily-slot { display: grid; place-items: center; width: 48px; height: 48px; flex: none; background: var(--tile-1); color: #17251c; border-radius: 50%; }
+.daily-row + .daily-row { padding-top: 12px; border-top: 1px solid var(--line); }
+.daily-row + .daily-row .daily-slot { background: #d7d6fc; }
+.daily-arrow { margin-left: auto; font-size: 26px; }
+.daily-row { overflow-wrap: anywhere; }
+.daily-row strong { font-size: clamp(17px, 5vw, 21px); }
+.daily section > a:not(.daily-row) { color: var(--accent-text); text-underline-offset: 3px; font-weight: 600; }
