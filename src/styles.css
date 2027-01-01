@@ -695,8 +695,11 @@ details.card > summary { font-weight: 600; min-height: 28px; overflow-wrap: anyw
 .daily-row { display:flex; gap:14px; align-items:center; font-weight:600; text-decoration:none; color:inherit; }
 .daily-row .plate { width:64px; height:64px; flex:none; border-radius:16px; }
 .daily-row strong { font:700 21px/1.2 var(--display); }
-.chips .button { flex:none; min-height:44px; padding:0 16px; }
 
 .filter-dialog { max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; }
 .filter-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; position: sticky; top: 0; z-index: 4; background: var(--bg); padding: 14px 18px; border-bottom: 1px solid var(--line); }
 .filter-header .ghost { flex: none; }
+
+.book-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; flex: none; }
+.book-nav .button { background: var(--card); gap: 8px; padding: 6px; min-height: 44px; }
+.book-nav svg { width: 19px; height: 19px; stroke: var(--accent-text); stroke-width: 2; fill: none; stroke-linejoin: round; stroke-linecap: round; }

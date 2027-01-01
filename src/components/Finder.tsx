@@ -42,6 +42,19 @@ export default function Finder({ filter, change, found, current }: ReturnType<ty
           <Link className="ghost" to="/reglages" viewTransition>Réglages</Link>
         </div>
       </header>
+      <nav className="book-nav" aria-label="Navigation du livre">
+        <Link className="button plain" to="/accueil" viewTransition>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v10H15v-7H9v7H3Z" /></svg>
+          Accueil
+        </Link>
+        <Link className="button plain" to="/menus" viewTransition>
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <rect x="3" y="5" width="18" height="16" rx="3" />
+            <path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2" />
+          </svg>
+          Menus
+        </Link>
+      </nav>
       {(sync.status === 'refused' || sync.status === 'outdated' || sync.status === 'error' || (sync.status === 'unreachable' && sync.pending)) && (
         <Link className="alert" to="/reglages" viewTransition>{sync.status === 'unreachable' ? 'Tes changements ne partent pas : le script Google ne répond pas.' : sync.message}</Link>
       )}
@@ -65,9 +78,7 @@ export default function Finder({ filter, change, found, current }: ReturnType<ty
           </div>
           <div className="chips" role="group" aria-label="Filtres et catégories">
             <button aria-pressed={allActive} onClick={() => change({ category: null, favorites: false, quick: false, tag: null, untried:false, photo:false,total:null, difficulty: null, cost: null, maxMinutes: null })}>Toutes</button>
-            <Link className="button plain" style={{flexShrink:0}} to="/menus">Menus</Link>
             <button onClick={()=>modal.current?.showModal()}>Filtres{!allActive?' •':''}</button>
-            <Link className="button plain" to="/accueil">Accueil</Link>
             {hasFavs && <button aria-pressed={filter.favorites} onClick={() => change({ favorites: !filter.favorites })}>♥ Favoris</button>}
             <button aria-pressed={filter.quick} onClick={() => change({ quick: !filter.quick })}>≤ 30 min</button>
             {used.map(c => <button key={c.id} aria-pressed={filter.category === c.id} onClick={() => change({ category: filter.category === c.id ? null : c.id })}>{c.name}</button>)}
