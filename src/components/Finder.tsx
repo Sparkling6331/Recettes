@@ -23,6 +23,7 @@ export default function Finder({ filter, change, found, current }: ReturnType<ty
   const tags = allTags(recipes)
   const hasFavs = filter.favorites || recipes.some(r => r.favorite)
   const modal = useRef<HTMLDialogElement>(null)
+  const closeFilters = () => modal.current?.close()
   const [name,setName] = useState('')
   const [saved,setSaved] = useState<{name:string; filter:Filter}[]>(()=>JSON.parse(localStorage.getItem('recettes.filters') ?? '[]'))
   function keep(list:typeof saved) {
@@ -73,9 +74,13 @@ export default function Finder({ filter, change, found, current }: ReturnType<ty
             {tags.map(t => <button key={t} aria-pressed={filter.tag === t} onClick={() => change({ tag: filter.tag === t ? null : t })}>#{t}</button>)}
           </div>
         </div>
-        <dialog ref={modal} className="dialog" aria-label="Filtres avancés">
-          <form method="dialog">
+        <dialog ref={modal} className="dialog filter-dialog" aria-label="Filtres avancés"
+          onClick={e => { if (e.target === e.currentTarget) closeFilters() }}>
+          <div className="filter-header">
             <h2>Filtres avancés</h2>
+            <button type="button" className="ghost" onClick={closeFilters}>Fermer</button>
+          </div>
+          <form method="dialog" onSubmit={e => { e.preventDefault(); closeFilters() }}>
             <select aria-label="Difficulté" value={filter.difficulty ?? ''} onChange={e => change({ difficulty: (e.target.value || null) as Difficulty | null })}>
               <option value="">Difficulté</option>
               {DIFFICULTIES.map(d => <option key={d} value={d}>{d}</option>)}
@@ -98,11 +103,11 @@ export default function Finder({ filter, change, found, current }: ReturnType<ty
             </label>
             <label className="tick"><input type="checkbox" checked={filter.untried} onChange={e=>change({untried:e.target.checked})}/>Jamais cuisinées</label>
             <label className="tick"><input type="checkbox" checked={filter.photo} onChange={e=>change({photo:e.target.checked})}/>Avec photo</label>
-            <button className="button">Voir les résultats ({found.length})</button>
+            <button type="submit" className="button">Voir les résultats ({found.length})</button>
             <label>Nom de la recherche<input value={name} onChange={e=>setName(e.target.value)}/></label>
             <button type="button" className="button plain" disabled={!name.trim()} onClick={()=>{keep([...saved.filter(x=>x.name!==name.trim()),{name:name.trim(),filter}]); setName('')}}>Enregistrer la recherche</button>
             {saved.map(x=><div key={x.name} className="bar">
-              <button type="button" className="link" onClick={()=>{change(x.filter);modal.current?.close()}}>{x.name}</button>
+              <button type="button" className="link" onClick={()=>{change(x.filter);closeFilters()}}>{x.name}</button>
               <button type="button" className="ghost" aria-label={'Supprimer '+x.name} onClick={()=>keep(saved.filter(y=>y!==x))}>×</button>
             </div>)}
           </form>
