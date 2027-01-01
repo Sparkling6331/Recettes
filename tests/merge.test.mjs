@@ -52,7 +52,7 @@ test('un fichier illisible, étranger ou plus récent est refusé', () => {
   for (const t of ['', '{}', 'null', '{"app":"manger","version":1,"tables":{},"deleted":{}}', '{"app":"recettes","version":1,"tables":{"notes":3},"deleted":{}}', '{"app":"recettes","version":1,"tables":{"notes":[{}]},"deleted":{}}']) {
     assert.throws(() => parseSnapshot(t), undefined, t)
   }
-  assert.throws(() => parseSnapshot('{"app":"recettes","version":4,"tables":{},"deleted":{}}'), /Mets l’app à jour/)
+  assert.throws(() => parseSnapshot('{"app":"recettes","version":5,"tables":{},"deleted":{}}'), /Mets l’app à jour/)
 })
 
 test('la base vide créée par le test de connexion est lisible', () =>
@@ -79,4 +79,14 @@ test('un ancien livre reste lisible et un stock mal formé est refusé',()=>{
   data.tables.family.push({id:'s',updatedAt:10})
   assert.equal(forUpload(data).version,3)
   assert.throws(()=>parseSnapshot(JSON.stringify(data)),/réserves/)
+})
+
+test('le dictionnaire active le format 4 et contrôle les entrées reçues',()=>{
+  const data=snap()
+  const row={id:'voix/sel',voice:{term:'Sel',reading:'sèl'},updatedAt:1}
+  data.tables.family.push(row)
+  assert.equal(forUpload(data).version,4)
+  assert.equal(parseSnapshot(JSON.stringify(forUpload(data))).tables.family.length,1)
+  row.voice.reading=42
+  assert.throws(()=>parseSnapshot(JSON.stringify(forUpload(data))),/illisibles/)
 })

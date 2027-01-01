@@ -1,3 +1,4 @@
+import type { Pronunciation } from './pronunciation.ts'
 import type { Recipe } from './types.ts'
 import { dayKey, shoppingFor, type Week, type Meal } from './planner.ts'
 import { mergeShoppingItems, normalizeUnit, singularKey, type ShoppingItem } from './shopping.ts'
@@ -11,12 +12,12 @@ export interface Stock {
   unit: string
   expiry: string
 }
-export type FamilyRow = {id:string; updatedAt?:number} & ({meal:Meal} | {stock:Stock})
+export type FamilyRow = {id:string; updatedAt?:number} & ({meal:Meal} | {stock:Stock} | {voice:Pronunciation})
 export function unpack(rows:FamilyRow[]) {
   const meals: Week = {}, stock: Stock[] = []
   for (const row of rows) {
     if ('meal' in row) meals[row.id] = row.meal
-    else stock.push(row.stock)
+    else if ('stock' in row) stock.push(row.stock)
   }
   stock.sort((a,b) => (a.expiry || '9999').localeCompare(b.expiry || '9999'))
   return {meals,stock}

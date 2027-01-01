@@ -715,3 +715,11 @@ details.card > summary { font-weight: 600; min-height: 28px; overflow-wrap: anyw
 .pantry-line small { display: block; color: var(--soft); font-weight: 400; }
 .pantry-line .ghost { font-size: 19px; padding: 4px; width: 44px; }
 .pantry-line .stack { margin-top: 10px; }
+
+.voice-actions, .voice-words { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.voice-edit { min-height: 44px; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.voice-dialog { max-height: calc(100dvh - 32px); overscroll-behavior: contain; overflow-y: auto; overflow-wrap: anywhere; }
+.voice-dialog .voice-actions { justify-content: space-between; position: sticky; top: 0; background: var(--bg); padding-block: 6px; }
+.voice-words { gap: 5px; max-height: 132px; overflow-y: auto; }
+.voice-words button { padding: 8px; min-height: 40px; border-radius: 12px; background: var(--card); max-width: 100%; }
+.voice-words [aria-pressed=true] { outline: 2px solid currentColor; outline-offset: -2px; }
