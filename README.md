@@ -76,3 +76,20 @@ de distinguer rétrospectivement deux cuissons simultanées.
 
 Pour programmer les copies Drive, voir [Installation](apps-script/INSTALLATION.md).
 Pour les tests avec un Chromium déjà installé, définir CHROMIUM_PATH.
+
+### Ajout rapide au garde-manger (1.14)
+
+Dans **Menus → Garde-manger**, prendre une photo du texte d’un ticket, d’une étiquette
+ou d’une liste, choisir une photo existante, ou saisir par exemple « 6 œufs, lait 1 L, 500 g de farine ».
+Les suggestions tiennent compte des courses, des réserves et des recettes. Les courses cochées
+hors Alexa peuvent aussi être reprises dans la liste à vérifier.
+
+Touche un produit pour le corriger, le dater ou changer son rangement. Écarte les lignes
+inutiles avec ×. Seul **Ajouter aux réserves** crée les nouveaux lots partagés. Une quantité
+vide indique que le produit est disponible à volonté. Vérifie les abréviations, les unités
+et les quantités des tickets. Les dates restent à renseigner manuellement.
+
+La lecture de texte imprimé utilise Tesseract.js et son modèle français sur l’appareil.
+Elle fonctionne après installation complète du cache hors ligne. Les images ne sont pas
+enregistrées dans le livre ni envoyées au serveur. Les produits sans inscription lisible
+doivent être saisis manuellement.

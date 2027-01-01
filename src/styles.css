@@ -703,3 +703,15 @@ details.card > summary { font-weight: 600; min-height: 28px; overflow-wrap: anyw
 .book-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; flex: none; }
 .book-nav .button { background: var(--card); gap: 8px; padding: 6px; min-height: 44px; }
 .book-nav svg { width: 19px; height: 19px; stroke: var(--accent-text); stroke-width: 2; fill: none; stroke-linejoin: round; stroke-linecap: round; }
+
+.pantry fieldset { border: 0; padding: 0; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.pantry .file-button { padding-inline: 8px; gap: 8px; }
+.pantry svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.pantry-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.pantry-picks .ghost { padding-inline: 12px; border: 1px solid var(--line); background: var(--bg); overflow-wrap: anywhere; }
+.pantry-line { display: flex; gap: 6px; align-items: flex-start; border-top: 1px solid var(--line); padding-top: 10px; }
+.pantry-line details { flex: 1; min-width: 0; }
+.pantry-line summary { overflow-wrap: anywhere; cursor: pointer; font-weight: 600; min-height: 44px; }
+.pantry-line small { display: block; color: var(--soft); font-weight: 400; }
+.pantry-line .ghost { font-size: 19px; padding: 4px; width: 44px; }
+.pantry-line .stack { margin-top: 10px; }

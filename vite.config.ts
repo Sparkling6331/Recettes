@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -11,8 +12,10 @@ export default defineConfig({
   plugins: [
     {
       // Lu par src/update.ts pour savoir qu'une version plus récente est en ligne.
-      name: 'version-file',
+      name: 'app-resources',
       generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'ocr/LICENSE.txt', source: readFileSync('node_modules/tesseract.js-core/LICENSE') })
+        this.emitFile({ type: 'asset', fileName: 'ocr/fra.traineddata.gz', source: readFileSync('node_modules/@tesseract.js-data/fra/4.0.0_best_int/fra.traineddata.gz') })
         this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version: pkg.version }) })
       },
     },
@@ -37,7 +40,8 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        globPatterns: ['**/*.{js,css,html,png,svg,woff2,gz}'],
         globIgnores: ['version.json'],
       },
     }),
