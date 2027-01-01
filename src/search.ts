@@ -1,4 +1,4 @@
-import type { Recipe } from './types.ts'
+import type { Recipe, Difficulty, Cost } from './types.ts'
 import { normalize } from './text.ts'
 
 const LINKS = new Set(['a', 'au', 'aux', 'd', 'de', 'des', 'du', 'en', 'et', 'l', 'la', 'le', 'les'])
@@ -11,6 +11,9 @@ export interface SearchOptions {
   quick?: boolean
   tag?: string | null
   sort?: SortBy
+  difficulty?: Difficulty | null
+  cost?: Cost | null
+  maxMinutes?: number | null
 }
 export interface Found { recipe: Recipe; hits: string[] }
 
@@ -46,6 +49,12 @@ export function search(recipes: Recipe[], query: string, category: string | null
     if (options.quick) {
       const active = activeMinutes(recipe)
       if (active === null || active > 30) return []
+    }
+    if (options.difficulty && recipe.difficulty !== options.difficulty) return []
+    if (options.cost && recipe.cost !== options.cost) return []
+    if (options.maxMinutes != null) {
+      const active = activeMinutes(recipe)
+      if (active === null || active > options.maxMinutes) return []
     }
     const tags = (recipe.tags ?? []).map(t => t.trim()).filter(Boolean)
     if (tagKey && !tags.some(t => normalize(t) === tagKey)) return []
