@@ -8,6 +8,10 @@ import { readShopping } from '../shopping.ts'
 import { useSync } from '../sync/sync.ts'
 import { tintStyle } from '../tint.ts'
 import { useWide } from '../useWide.ts'
+import type { Cost, Difficulty } from '../types.ts'
+
+const DIFFICULTIES: Difficulty[] = ['Facile', 'Moyen', 'Difficile']
+const COSTS: Cost[] = ['€', '€€', '€€€']
 
 /** Le haut de l'accueil. En paysage, un volet à gauche de l'accueil et des fiches, avec la liste des recettes. `current` : la fiche affichée. */
 export default function Finder({ filter, change, found, current }: ReturnType<typeof useFilter> & { current?: string }) {
@@ -18,7 +22,7 @@ export default function Finder({ filter, change, found, current }: ReturnType<ty
   const used = categories.filter(c => c.id === filter.category || recipes.some(r => r.category === c.id))
   const tags = allTags(recipes)
   const hasFavs = filter.favorites || recipes.some(r => r.favorite)
-  const allActive = !filter.category && !filter.favorites && !filter.quick && !filter.tag
+  const allActive = !filter.category && !filter.favorites && !filter.quick && !filter.tag && !filter.difficulty && !filter.cost && filter.maxMinutes == null
   const Title = current ? 'p' : 'h1'
   const logo = <img src={`${import.meta.env.BASE_URL}icons/icon.svg`} alt="" width="44" height="44" />
   return (
@@ -52,10 +56,25 @@ export default function Finder({ filter, change, found, current }: ReturnType<ty
             </select>
           </div>
           <div className="chips" role="group" aria-label="Filtres et catégories">
-            <button aria-pressed={allActive} onClick={() => change({ category: null, favorites: false, quick: false, tag: null })}>Toutes</button>
+            <button aria-pressed={allActive} onClick={() => change({ category: null, favorites: false, quick: false, tag: null, difficulty: null, cost: null, maxMinutes: null })}>Toutes</button>
             <Link className="button plain" style={{flexShrink:0}} to="/menus">Menus</Link>
             {hasFavs && <button aria-pressed={filter.favorites} onClick={() => change({ favorites: !filter.favorites })}>♥ Favoris</button>}
             <button aria-pressed={filter.quick} onClick={() => change({ quick: !filter.quick })}>≤ 30 min</button>
+            <select aria-label="Difficulté" value={filter.difficulty ?? ''} onChange={e => change({ difficulty: (e.target.value || null) as Difficulty | null })}>
+              <option value="">Difficulté</option>
+              {DIFFICULTIES.map(d => <option key={d} value={d}>{d}</option>)}
+            </select>
+            <select aria-label="Coût" value={filter.cost ?? ''} onChange={e => change({ cost: (e.target.value || null) as Cost | null })}>
+              <option value="">Coût</option>
+              {COSTS.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <select aria-label="Temps max" value={filter.maxMinutes ?? ''} onChange={e => change({ maxMinutes: e.target.value ? +e.target.value : null })}>
+              <option value="">Temps</option>
+              <option value="15">≤ 15 min</option>
+              <option value="30">≤ 30 min</option>
+              <option value="60">≤ 1 h</option>
+              <option value="90">≤ 1 h 30</option>
+            </select>
             {used.map(c => <button key={c.id} aria-pressed={filter.category === c.id} onClick={() => change({ category: filter.category === c.id ? null : c.id })}>{c.name}</button>)}
             {tags.map(t => <button key={t} aria-pressed={filter.tag === t} onClick={() => change({ tag: filter.tag === t ? null : t })}>#{t}</button>)}
           </div>
