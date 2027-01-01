@@ -1,3 +1,4 @@
+import Voice from '../components/Voice.tsx'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Back from '../components/Back.tsx'
@@ -84,6 +85,7 @@ function Cook({ recipe }: { recipe: Recipe }) {
       <div className="progress" aria-hidden="true">{recipe.steps.map((s, i) => <i key={s.id} className={i <= index ? 'on' : ''} />)}</div>
       <div className="deck" data-left={Math.min(2, steps - 1 - index)}><div className="step" key={step.id} ref={ref} style={{ '--dx': side > 0 ? 1 : -1 } as React.CSSProperties}>
         <p className={step.text.length > 170 ? 'big long' : 'big'} aria-live="polite"><StepText segments={amounts.steps[index]} /></p>
+        <Voice segments={amounts.steps[index]} />
         {step.minutes ? <StepTimer id={`${recipe.id}:${step.id}`} minutes={step.minutes} label={`${recipe.title}, étape ${index + 1}`} /> : null}
         {amounts.uses[index].length > 0 && (
           <ul className="uses" aria-label="Ingrédients de l’étape">

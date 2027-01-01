@@ -374,3 +374,15 @@ test('courses : un article décoché hors ligne survit au nettoyage fait ailleur
   await a.sync(); await b.sync(); await a.sync()
   assert.deepEqual([await list(a), await list(b)], [[['lait', false]], [['lait', false]]])
 })
+
+test('menus et réserves hors ligne fusionnent par créneau et produit', async () => {
+  const {a,b} = pair()
+  const slot = '2027-01-02T12:00'
+  await a.db.family.put({id:slot,meal:{id:'r',servings:2}})
+  await b.db.family.put({id:'s',stock:{id:'s',name:'riz',qty:200,unit:'g',expiry:'',place:'Placard'}})
+  await a.sync(); await b.sync(); await a.sync()
+  assert.equal(await a.db.family.count(),2)
+  assert.equal((await b.db.family.get(slot)).meal.servings,2)
+  await a.db.family.delete(slot); await a.sync(); await b.sync()
+  assert.equal(await b.db.family.count(),1)
+})

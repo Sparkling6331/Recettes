@@ -42,7 +42,7 @@ export function createEngine(db: RecettesDb, getCall: () => CallScript | null, s
   async function mergeLocal(remote: Snapshot | null): Promise<Snapshot> {
     return db.transaction('rw', [...tables, db.syncMeta], async () => {
       fromSync.add(Dexie.currentTransaction)
-      const local = { recipes: await db.recipes.toArray(), notes: await db.notes.toArray(), categories: await db.categories.toArray(), shopping: await db.shopping.toArray() }
+      const local = { recipes: await db.recipes.toArray(), notes: await db.notes.toArray(), categories: await db.categories.toArray(), shopping: await db.shopping.toArray(), family: await db.family.toArray() }
       const known = await meta<Partial<Known>>('known', {})
       const deleted = detectDeletions(local, known, await meta<Deleted>('deleted', emptyPer(() => ({}))), Date.now())
       let merged: Snapshot = { app: 'recettes', version: SNAPSHOT_VERSION, tables: local, deleted }

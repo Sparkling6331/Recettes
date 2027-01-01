@@ -14,6 +14,8 @@ const CookPage = lazy(() => import('./pages/Cook.tsx'))
 const EditPage = lazy(() => import('./pages/Edit.tsx'))
 const ImportPage = lazy(() => import('./pages/Import.tsx'))
 const Settings = lazy(() => import('./pages/Settings.tsx'))
+const Dashboard = lazy(() => import('./pages/Dashboard.tsx'))
+function Start() { return localStorage.getItem('recettes.start') === 'today' ? <Dashboard /> : <Home /> }
 const Planner = lazy(() => import('./pages/Planner.tsx'))
 const ShoppingPage = lazy(() => import('./pages/Shopping.tsx'))
 
@@ -41,6 +43,9 @@ const router = createHashRouter([
   { element: <Layout />, errorElement: <Broken />, children: [
     { path: '/r/:id', element: <RecipePage /> },
     { path: '/cuisine/:id', element: <CookPage /> },
+    { path: '/', element: <Start /> },
+    { path: '/accueil', element: <Dashboard /> },
+    { path: '/livre', element: <Home /> },
     { path: '/menus', element: <Planner /> },
     { path: '/courses', element: <ShoppingPage /> },
     { path: '/importer', element: <ImportPage /> },

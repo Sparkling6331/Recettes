@@ -2,7 +2,7 @@ import { normalize } from './text.ts'
 import { portions } from './quantities.ts'
 import type { Recipe } from './types.ts'
 
-export interface Meal { id: string; servings: number }
+export interface Meal { id: string; servings: number; leftover?: boolean }
 export type Week = Record<string, Meal>
 export const dayKey = (date: Date) => [date.getFullYear(), String(date.getMonth()+1).padStart(2,'0'), String(date.getDate()).padStart(2,'0')].join('-')
 export function weekOf(date: Date, offset: number) {
@@ -12,6 +12,7 @@ export function weekOf(date: Date, offset: number) {
 export function shoppingFor(week: Week, recipes: Recipe[], pantry: string[]) {
   const available = new Set(pantry.map(normalize))
   return Object.values(week).flatMap(meal => {
+    if (meal.leftover) return []
     const r = recipes.find(x => x.id === meal.id)
     if (!r) return []
     return r.ingredients.filter(i => ![i.name, i.plural].some(n => n && available.has(normalize(n)))).map(i => {

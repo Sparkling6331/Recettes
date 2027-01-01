@@ -1,3 +1,4 @@
+import { Link as NavLink } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { exportBackup, importBackup, openBackup, type Exported } from '../backup.ts'
 import Back from '../components/Back.tsx'
@@ -37,6 +38,7 @@ export default function Settings() {
     <div className="screen">
       <Back />
       <h1>Réglages</h1>
+      <NavLink to="/accueil" className="button plain">Mon accueil personnalisable</NavLink>
       <section className="card">
         <h2>Ton prénom</h2>
         <label htmlFor="name">Affiché à côté de tes notes</label>
