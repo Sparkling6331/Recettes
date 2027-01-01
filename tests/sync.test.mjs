@@ -386,3 +386,17 @@ test('menus et réserves hors ligne fusionnent par créneau et produit', async (
   await a.db.family.delete(slot); await a.sync(); await b.sync()
   assert.equal(await b.db.family.count(),1)
 })
+
+test('un signalement devient une correction partagée puis supprimée',async()=>{
+  const {a,b}=pair()
+  const id='voix/oignon', term='oignon'
+  await a.db.family.put({id,voice:{term,reading:''}})
+  await a.sync(); await b.sync()
+  assert.equal((await b.db.family.get(id)).voice.reading,'')
+  await b.db.family.put({id,voice:{term,reading:'o-gnon'}})
+  await b.sync(); await a.sync()
+  assert.equal((await a.db.family.get(id)).voice.reading,'o-gnon')
+  await a.db.family.delete(id)
+  await a.sync(); await b.sync()
+  assert.equal(await b.db.family.get(id),undefined)
+})

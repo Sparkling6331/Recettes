@@ -93,3 +93,16 @@ La lecture de texte imprimé utilise Tesseract.js et son modèle français sur l
 Elle fonctionne après installation complète du cache hors ligne. Les images ne sont pas
 enregistrées dans le livre ni envoyées au serveur. Les produits sans inscription lisible
 doivent être saisis manuellement.
+
+### Recettes 1.15 — dictionnaire familial
+
+Mettre tous les appareils à jour avant la première correction ou le premier signalement.
+Le premier partage du dictionnaire active le format 4. Les versions antérieures
+suspendent alors la synchronisation jusqu’à leur mise à jour. Le script de partage reste compatible.
+
+Dans une étape, toucher **Corriger la voix** et choisir un mot ou saisir une expression
+telle qu’elle est lue, après conversion des quantités. Laisser **À prononcer** vide pour
+signaler un nouveau mot ou saisir puis tester la prononciation. Le dictionnaire en bas
+de la fenêtre permet de reprendre les signalements, modifier ou supprimer les corrections.
+Les changements concernent la lecture de toutes les recettes de la base. Ils fonctionnent
+hors ligne et se partagent à la prochaine synchronisation si la base familiale est connectée.

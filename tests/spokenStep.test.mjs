@@ -31,3 +31,12 @@ test('mesures écrites dans les étapes et variantes typographiques', () => {
     ['Une autre fois, dans un saladier, une courge et une carotte.', 'Une autre fois, dans un saladier, une courge et une carotte.'],
   ]) assert.equal(spokenStep([source]),expected,source)
 })
+
+import { pronounce, voiceId } from '../src/pronunciation.ts'
+test('dictionnaire familial, mots entiers, accents, expression prioritaire et une seule passe',()=>{
+  const rules = [{term:'sel',reading:'poivre'},{term:'poivre',reading:'poiv-re'},
+    {term:'gros sel',reading:'gros sèl'},{term:'œuf',reading:''},{term:"d'ail",reading:'d’aye'}]
+  assert.equal(pronounce('Sel, dessaler, GROS  SEL et œuf, d’ail.',rules),'poivre, dessaler, gros sèl et œuf, d’aye.')
+  assert.equal(voiceId(" D'ail "),voiceId('d’ail'))
+  assert.equal(pronounce('pâte et pate',[{term:'pâte',reading:'pâ-te'}]),'pâ-te et pate')
+})
