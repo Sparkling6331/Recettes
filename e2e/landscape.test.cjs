@@ -65,3 +65,21 @@ for (const look of ['rail', 'fashion']) {
     })
   }
 }
+
+test('Accueil et Menus restent visibles au-dessus de la recherche sur téléphone et tablette', async () => {
+  const p = await app.phone(), { page } = p
+  await app.open(page, { recipes })
+  const nav = page.getByRole('navigation', { name: 'Navigation du livre' })
+  for (const [width, height] of [[360, 640], [874, 402], [1180, 820]]) {
+    await page.setViewportSize({ width, height })
+    const search = await page.getByLabel('Rechercher', { exact: true }).boundingBox()
+    for (const name of ['Accueil', 'Menus']) {
+      const link = nav.getByRole('link', { name })
+      assert.ok(await inside(link), name)
+      const box = await link.boundingBox()
+      assert.ok(box.y + box.height <= search.y, name)
+    }
+    await p.shot('navigation-' + width)
+  }
+  await p.context.close()
+})
