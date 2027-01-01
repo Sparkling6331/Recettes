@@ -31,7 +31,8 @@ export default function Planner() {
   const [hours,setHours] = useState(2)
   const [query,search] = useState('')
   const [choice,choose] = useState('')
-  const key = dayKey(days[0]), now = dayKey(today)
+  const key = dayKey(days[0])
+  const [now] = useState(() => dayKey(today))
   const week = Object.fromEntries(Object.entries(meals).filter(([id])=>id>=key && id.slice(0,10)<=dayKey(days[6])))
   const incoming = needs(week,recipes,stock,now)
   const matches = useMemo(()=>recipes.filter(r => query.split(',').map(normalize).filter(Boolean).every(q =>
