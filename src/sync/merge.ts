@@ -1,13 +1,14 @@
+import type { FamilyRow } from '../family.ts'
 import type { ShoppingItem } from '../shopping.ts'
 import type { Category, Note, Recipe } from '../types.ts'
 
-export const SYNC_TABLES = ['recipes', 'notes', 'categories', 'shopping'] as const
-/** 2 depuis la liste de courses commune : une app plus ancienne l'effacerait en réenregistrant, elle doit refuser. */
-export const SNAPSHOT_VERSION = 2
+export const SYNC_TABLES = ['recipes', 'notes', 'categories', 'shopping', 'family'] as const
+/** 3 depuis les menus et le stock : une app plus ancienne l'effacerait en réenregistrant, elle doit refuser. */
+export const SNAPSHOT_VERSION = 3
 export type SyncTable = (typeof SYNC_TABLES)[number]
 
 export interface SyncRow { id: string; updatedAt?: number }
-export interface Tables { recipes: Recipe[]; notes: Note[]; categories: Category[]; shopping: ShoppingItem[] }
+export interface Tables { recipes: Recipe[]; notes: Note[]; categories: Category[]; shopping: ShoppingItem[]; family: FamilyRow[] }
 export type Deleted = Record<SyncTable, Record<string, number>>
 export interface Snapshot { app: 'recettes'; version: number; tables: Tables; deleted: Deleted }
 
@@ -105,14 +106,27 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
 export function forUpload(s: Snapshot): Snapshot {
   const tables: Rows = emptyPer(() => [])
   for (const t of SYNC_TABLES) tables[t] = (s.tables as Rows)[t].filter(r => stamp(r) > 0).sort(byId)
-  return { ...s, tables: tables as Tables }
+  // Ne forcer la mise à jour des autres appareils qu’au premier partage d’un menu ou d’un lot.
+  const family = tables.family.length || Object.keys(s.deleted.family).length
+  return { ...s, version:family ? SNAPSHOT_VERSION : 2, tables: tables as Tables }
+}
+
+function validFamily(row: FamilyRow) {
+  if ('meal' in row) {
+    const m = row.meal
+    return /^\d{4}-\d{2}-\d{2}T(12|19):00$/.test(row.id) && typeof m?.id === 'string' &&
+      Number.isFinite(m.servings) && m.servings > 0 && (m.leftover === undefined || typeof m.leftover === 'boolean')
+  }
+  const s = row.stock
+  return s?.id === row.id && [s.name, s.place, s.expiry, s.unit].every(x => typeof x === 'string') &&
+    (s.qty === null || (Number.isFinite(s.qty) && s.qty > 0))
 }
 
 export function parseSnapshot(text: string): Snapshot {
   let d
   try { d = JSON.parse(text) } catch { throw new Error('La base du Drive est illisible. Rien n’a été modifié.') }
   if (d?.app !== 'recettes' || !d.tables || !d.deleted) throw new Error('Le fichier du Drive n’est pas une base Recettes.')
-  if (d.version !== 1 && d.version !== SNAPSHOT_VERSION) throw new Error('La base vient d’une version plus récente. Mets l’app à jour.')
+  if (d.version !== 1 && d.version !== 2 && d.version !== SNAPSHOT_VERSION) throw new Error('La base vient d’une version plus récente. Mets l’app à jour.')
   for (const t of SYNC_TABLES) {
     d.tables[t] ??= []
     d.deleted[t] ??= {}
@@ -120,5 +134,6 @@ export function parseSnapshot(text: string): Snapshot {
       throw new Error('La base du Drive est abîmée. Rien n’a été modifié.')
     }
   }
+  if (!d.tables.family.every(validFamily)) throw new Error('Menus ou réserves illisibles. Rien n’a été modifié.')
   return d
 }

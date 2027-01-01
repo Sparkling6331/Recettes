@@ -16,6 +16,7 @@ export const AISLES = [
 export type Aisle = (typeof AISLES)[number]
 
 export interface ShoppingItem {
+  week?: string
   id: string
   /** Clé normalisée (nom singulier + groupe d'unité) pour fusionner les doublons. */
   key: string
@@ -65,7 +66,7 @@ export function normalizeUnit(qty: number | null, unit: string): { qty: number |
   return { qty, unit: cleanUnit, group: `u:${normalize(cleanUnit)}` }
 }
 
-const singularKey = (name: string) =>
+export const singularKey = (name: string) =>
   normalize(name).split(/[^a-z0-9]+/).filter(Boolean).map(w => (w.length > 3 ? w.replace(/s$|(?<=[aeo]u)x$/, '') : w)).join(' ')
 
 const FRACTIONS: [number, string][] = [[1 / 4, '¼'], [1 / 3, '⅓'], [1 / 2, '½'], [2 / 3, '⅔'], [3 / 4, '¾']]
@@ -108,6 +109,7 @@ export function mergeShoppingItems(existing: ShoppingItem[], incoming: IncomingI
   // Deux appareils peuvent avoir créé le même article : l'ajout va à la ligne qui reste à acheter.
   const byKey = new Map<string, ShoppingItem>()
   for (const item of next) {
+    if (item.week) continue
     const known = byKey.get(item.key)
     if (!known || (known.checked && !item.checked)) byKey.set(item.key, item)
   }

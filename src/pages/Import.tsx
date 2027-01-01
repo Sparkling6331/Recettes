@@ -1,3 +1,4 @@
+import WebImport from '../components/WebImport.tsx'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Back from '../components/Back.tsx'
@@ -80,6 +81,7 @@ export default function ImportPage() {
     <div className="screen editor">
       <Back />
       <h1>Importer une recette</h1>
+      {!recipe && <WebImport accept={r=>{setError(''); change(d=>d.recipe?d:{...d,recipe:r,unread:[],touched:true}); toast('Vérifie les portions et choisis une catégorie'); requestAnimationFrame(()=>document.querySelector('.editor section[aria-live]')?.scrollIntoView())}}/>}
       <Link className="link" to="/nouvelle" viewTransition>Écrire une recette à la main</Link>
       <section className="card">
         <h2>1. Copie la demande</h2>

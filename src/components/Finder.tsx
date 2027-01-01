@@ -1,7 +1,7 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useLocation } from 'react-router-dom'
-import type { useFilter } from '../filter.ts'
+import type { Filter, useFilter } from '../filter.ts'
 import { useLibrary } from '../library.ts'
 import { allTags, type SortBy } from '../search.ts'
 import { readShopping } from '../shopping.ts'
@@ -22,7 +22,14 @@ export default function Finder({ filter, change, found, current }: ReturnType<ty
   const used = categories.filter(c => c.id === filter.category || recipes.some(r => r.category === c.id))
   const tags = allTags(recipes)
   const hasFavs = filter.favorites || recipes.some(r => r.favorite)
-  const allActive = !filter.category && !filter.favorites && !filter.quick && !filter.tag && !filter.difficulty && !filter.cost && filter.maxMinutes == null
+  const modal = useRef<HTMLDialogElement>(null)
+  const [name,setName] = useState('')
+  const [saved,setSaved] = useState<{name:string; filter:Filter}[]>(()=>JSON.parse(localStorage.getItem('recettes.filters') ?? '[]'))
+  function keep(list:typeof saved) {
+    localStorage.setItem('recettes.filters',JSON.stringify(list))
+    setSaved(list)
+  }
+  const allActive = !filter.untried && !filter.photo && !filter.total && !filter.category && !filter.favorites && !filter.quick && !filter.tag && !filter.difficulty && !filter.cost && filter.maxMinutes == null
   const Title = current ? 'p' : 'h1'
   const logo = <img src={`${import.meta.env.BASE_URL}icons/icon.svg`} alt="" width="44" height="44" />
   return (
@@ -56,10 +63,19 @@ export default function Finder({ filter, change, found, current }: ReturnType<ty
             </select>
           </div>
           <div className="chips" role="group" aria-label="Filtres et catégories">
-            <button aria-pressed={allActive} onClick={() => change({ category: null, favorites: false, quick: false, tag: null, difficulty: null, cost: null, maxMinutes: null })}>Toutes</button>
+            <button aria-pressed={allActive} onClick={() => change({ category: null, favorites: false, quick: false, tag: null, untried:false, photo:false,total:null, difficulty: null, cost: null, maxMinutes: null })}>Toutes</button>
             <Link className="button plain" style={{flexShrink:0}} to="/menus">Menus</Link>
+            <button onClick={()=>modal.current?.showModal()}>Filtres{!allActive?' •':''}</button>
+            <Link className="button plain" to="/accueil">Accueil</Link>
             {hasFavs && <button aria-pressed={filter.favorites} onClick={() => change({ favorites: !filter.favorites })}>♥ Favoris</button>}
             <button aria-pressed={filter.quick} onClick={() => change({ quick: !filter.quick })}>≤ 30 min</button>
+            {used.map(c => <button key={c.id} aria-pressed={filter.category === c.id} onClick={() => change({ category: filter.category === c.id ? null : c.id })}>{c.name}</button>)}
+            {tags.map(t => <button key={t} aria-pressed={filter.tag === t} onClick={() => change({ tag: filter.tag === t ? null : t })}>#{t}</button>)}
+          </div>
+        </div>
+        <dialog ref={modal} className="dialog" aria-label="Filtres avancés">
+          <form method="dialog">
+            <h2>Filtres avancés</h2>
             <select aria-label="Difficulté" value={filter.difficulty ?? ''} onChange={e => change({ difficulty: (e.target.value || null) as Difficulty | null })}>
               <option value="">Difficulté</option>
               {DIFFICULTIES.map(d => <option key={d} value={d}>{d}</option>)}
@@ -75,10 +91,22 @@ export default function Finder({ filter, change, found, current }: ReturnType<ty
               <option value="60">≤ 1 h</option>
               <option value="90">≤ 1 h 30</option>
             </select>
-            {used.map(c => <button key={c.id} aria-pressed={filter.category === c.id} onClick={() => change({ category: filter.category === c.id ? null : c.id })}>{c.name}</button>)}
-            {tags.map(t => <button key={t} aria-pressed={filter.tag === t} onClick={() => change({ tag: filter.tag === t ? null : t })}>#{t}</button>)}
-          </div>
-        </div>
+            <label>Durée avec repos
+              <select value={filter.total ?? ''} onChange={e=>change({total:+e.target.value || null})}>
+                <option value="">Libre</option>{[30,60,90,120].map(t=><option key={t} value={t}>≤ {t} min</option>)}
+              </select>
+            </label>
+            <label className="tick"><input type="checkbox" checked={filter.untried} onChange={e=>change({untried:e.target.checked})}/>Jamais cuisinées</label>
+            <label className="tick"><input type="checkbox" checked={filter.photo} onChange={e=>change({photo:e.target.checked})}/>Avec photo</label>
+            <button className="button">Voir les résultats ({found.length})</button>
+            <label>Nom de la recherche<input value={name} onChange={e=>setName(e.target.value)}/></label>
+            <button type="button" className="button plain" disabled={!name.trim()} onClick={()=>{keep([...saved.filter(x=>x.name!==name.trim()),{name:name.trim(),filter}]); setName('')}}>Enregistrer la recherche</button>
+            {saved.map(x=><div key={x.name} className="bar">
+              <button type="button" className="link" onClick={()=>{change(x.filter);modal.current?.close()}}>{x.name}</button>
+              <button type="button" className="ghost" aria-label={'Supprimer '+x.name} onClick={()=>keep(saved.filter(y=>y!==x))}>×</button>
+            </div>)}
+          </form>
+        </dialog>
         {wide && <Titles found={found} current={current} />}
       </>}
       <Link className="fab" to="/importer" viewTransition>+ Importer</Link>

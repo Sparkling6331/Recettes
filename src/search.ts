@@ -7,6 +7,9 @@ const singular = (word: string) => (word.length > 3 ? word.replace(/s$|(?<=[aeo]
 
 export type SortBy = 'alpha' | 'recent' | 'fast' | 'cooked'
 export interface SearchOptions {
+  photo?: boolean
+  untried?: boolean
+  total?: number|null
   favorites?: boolean
   quick?: boolean
   tag?: string | null
@@ -44,6 +47,10 @@ export function search(recipes: Recipe[], query: string, category: string | null
   const tagKey = options.tag ? normalize(options.tag) : null
 
   const matches = recipes.flatMap(recipe => {
+    if (options.photo && !recipe.photos.length) return []
+    if (options.untried && recipe.cookedCount) return []
+    if (options.total && (recipe.prep === null || recipe.cook === null || recipe.rest === null ||
+        recipe.prep + recipe.cook + recipe.rest > options.total)) return []
     if (category && recipe.category !== category) return []
     if (options.favorites && !recipe.favorite) return []
     if (options.quick) {

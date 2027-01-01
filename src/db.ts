@@ -1,3 +1,4 @@
+import type { FamilyRow } from './family.ts'
 import { historyKey } from './history.ts'
 import Dexie, { type Table, type Transaction } from 'dexie'
 import { canonical, MARKS, SYNC_TABLES, type SyncRow } from './sync/merge.ts'
@@ -23,6 +24,7 @@ export class RecettesDb extends Dexie {
   categories!: Table<Category, string>
   photos!: Table<Photo, string>
   shopping!: Table<ShoppingItem, string>
+  family!: Table<FamilyRow, string>
   /** Propre à l'appareil : brouillons, minuteurs, prénom. */
   local!: Table<{ key: string; value: unknown }, string>
   syncMeta!: Table<{ key: string; value: unknown }, string>
@@ -43,6 +45,7 @@ export class RecettesDb extends Dexie {
       }
       await tx.table('local').delete('shopping')
     })
+    this.version(3).stores({ family: 'id' })
     this.on('populate', tx => {
       fromSync.add(tx)
       return tx.table('categories').bulkAdd(seedCategories())

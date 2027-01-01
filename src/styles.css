@@ -682,3 +682,17 @@ details.card > summary { font-weight: 600; min-height: 28px; overflow-wrap: anyw
   .steps li > p { font-size: 11pt !important; }
   .note { background: none !important; border: 1px solid #bbb; color: #000 !important; break-inside: avoid; }
 }
+
+.stack,.rankings { display:grid; gap:14px; }
+.pair { display:grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap:12px; }
+.tick { display:flex; align-items:center; gap:10px; min-height:44px; }
+.tick input { width:21px; min-height:21px; height:21px; accent-color:var(--accent); }
+.rankings { max-height: 36vh; overflow:auto; }
+.rankings > div { border-top:1px solid var(--line); padding:10px 0; }
+.planner select { max-width:100%; text-overflow:ellipsis; }
+.planner input { min-width:0; }
+.daily h1:first-letter { text-transform: uppercase; }
+.daily-row { display:flex; gap:14px; align-items:center; font-weight:600; text-decoration:none; color:inherit; }
+.daily-row .plate { width:64px; height:64px; flex:none; border-radius:16px; }
+.daily-row strong { font:700 21px/1.2 var(--display); }
+.chips .button { flex:none; min-height:44px; padding:0 16px; }

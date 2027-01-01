@@ -110,6 +110,7 @@ export default function ShoppingPage() {
                           <i aria-hidden="true" />
                           <span className="shopping-body">
                             <strong>{amount && <b>{amount}</b>} {label}</strong>
+                            {item.week && <small>Menus du {item.week.split("-").reverse().join("/")}</small>}
                             {item.sources.length > 0 && <small>{item.sources.join(' · ')}</small>}
                             {item.alexa && <small>{alexaStatus(item, onTheWay)}</small>}
                           </span>

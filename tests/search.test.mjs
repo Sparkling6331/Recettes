@@ -47,3 +47,12 @@ test('favoris, filtre rapide (<= 30 min actif), étiquettes et tris', () => {
   assert.deepEqual(search(tagged, '', null, { sort: 'fast' }).map(x => x.recipe.id), ['mousse', 'potimarron', 'citron', 'rata'])
   assert.deepEqual(search(tagged, '', null, { sort: 'cooked' }).map(x => x.recipe.id), ['citron', 'potimarron', 'rata', 'mousse'])
 })
+
+test('filtres avancés cumulés et durée incluant le repos',()=>{
+  const r={...all[0],photos:['p'],prep:5,cook:10,rest:60}
+  const options={photo:true,untried:true,total:75,difficulty:r.difficulty,cost:r.cost,maxMinutes:15}
+  assert.equal(search([r], '',null,options).length,1)
+  for(const change of [{rest:61},{photos:[]},{cookedCount:1},{rest:null},{cook:16},{difficulty:null},{cost:null}]){
+    assert.equal(search([{...r,...change}],'',null,options).length,0)
+  }
+})

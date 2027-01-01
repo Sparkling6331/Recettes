@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { detectDeletions, emptyPer, forUpload, mergeSnapshots, parseSnapshot } from '../src/sync/merge.ts'
 
 const snap = (notes = [], deleted = {}) => ({
-  app: 'recettes', version: 2,
+  app: 'recettes', version: 3,
   tables: { ...emptyPer(() => []), notes },
   deleted: { ...emptyPer(() => ({})), notes: deleted },
 })
@@ -52,7 +52,7 @@ test('un fichier illisible, étranger ou plus récent est refusé', () => {
   for (const t of ['', '{}', 'null', '{"app":"manger","version":1,"tables":{},"deleted":{}}', '{"app":"recettes","version":1,"tables":{"notes":3},"deleted":{}}', '{"app":"recettes","version":1,"tables":{"notes":[{}]},"deleted":{}}']) {
     assert.throws(() => parseSnapshot(t), undefined, t)
   }
-  assert.throws(() => parseSnapshot('{"app":"recettes","version":3,"tables":{},"deleted":{}}'), /Mets l’app à jour/)
+  assert.throws(() => parseSnapshot('{"app":"recettes","version":4,"tables":{},"deleted":{}}'), /Mets l’app à jour/)
 })
 
 test('la base vide créée par le test de connexion est lisible', () =>
@@ -70,4 +70,13 @@ test('un cœur ou une cuisson, même plus récents, n’écrasent pas la correct
 
 test('un cœur retiré plus tard reste retiré', () => {
   for (const r of both(book({ id: 'r', updatedAt: 100, favorite: true, favoriteAt: 5 }), book({ id: 'r', updatedAt: 100, favoriteAt: 9 }))) assert.equal(r.favorite, undefined)
+})
+
+test('un ancien livre reste lisible et un stock mal formé est refusé',()=>{
+  const data = parseSnapshot('{"app":"recettes","version":2,"tables":{},"deleted":{}}')
+  assert.deepEqual(data.tables.family,[])
+  assert.equal(forUpload(data).version,2)
+  data.tables.family.push({id:'s',updatedAt:10})
+  assert.equal(forUpload(data).version,3)
+  assert.throws(()=>parseSnapshot(JSON.stringify(data)),/réserves/)
 })
